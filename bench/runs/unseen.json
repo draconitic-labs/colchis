@@ -1,0 +1,319 @@
+{
+ "summary": {
+  "name": "unseen",
+  "split": "all",
+  "date": "2026-12-25",
+  "n": 30,
+  "answer": 6,
+  "source": 10,
+  "both": 5,
+  "fresh_answer": 2,
+  "fresh_n": 4,
+  "median_s": 5.55,
+  "p90_s": 10.31,
+  "median_tokens": 110.5,
+  "max_mb": 112
+ },
+ "rows": [
+  {
+   "id": "pg19-reorganize-command",
+   "cls": "software",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.69,
+   "tokens": 725,
+   "mb": 77
+  },
+  {
+   "id": "sqlite-attach-ceiling",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.44,
+   "tokens": 615,
+   "mb": 54
+  },
+  {
+   "id": "node-tla-error-locations",
+   "cls": "software",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 3.24,
+   "tokens": 141,
+   "mb": 51
+  },
+  {
+   "id": "nginx-header-buffers",
+   "cls": "software",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 5.17,
+   "tokens": 1099,
+   "mb": 65
+  },
+  {
+   "id": "lambda-streamed-size",
+   "cls": "software",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 10.92,
+   "tokens": 32,
+   "mb": 68
+  },
+  {
+   "id": "django-python-315",
+   "cls": "software",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 3.72,
+   "tokens": 1993,
+   "mb": 82
+  },
+  {
+   "id": "surface-code-rare-errors",
+   "cls": "science",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 5.25,
+   "tokens": 32,
+   "mb": 66
+  },
+  {
+   "id": "dampe-catalog-sources",
+   "cls": "science",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 5.46,
+   "tokens": 32,
+   "mb": 70
+  },
+  {
+   "id": "fruit-fly-connectome-neurons",
+   "cls": "science",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 7.26,
+   "tokens": 111,
+   "mb": 75
+  },
+  {
+   "id": "greenland-edna-formation",
+   "cls": "science",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 8.35,
+   "tokens": 32,
+   "mb": 91
+  },
+  {
+   "id": "tirzepatide-vs-semaglutide",
+   "cls": "health",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 9.1,
+   "tokens": 622,
+   "mb": 77
+  },
+  {
+   "id": "lung-screening-smoking-history",
+   "cls": "health",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 5.64,
+   "tokens": 405,
+   "mb": 69
+  },
+  {
+   "id": "tb-deaths-2025",
+   "cls": "health",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 3.85,
+   "tokens": 1268,
+   "mb": 83
+  },
+  {
+   "id": "video-privacy-opinion-author",
+   "cls": "law",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 11.38,
+   "tokens": 32,
+   "mb": 109
+  },
+  {
+   "id": "england-landlord-sale-notice",
+   "cls": "law",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 5.29,
+   "tokens": 32,
+   "mb": 112
+  },
+  {
+   "id": "australia-under16-fine",
+   "cls": "law",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 5.93,
+   "tokens": 32,
+   "mb": 91
+  },
+  {
+   "id": "i-bond-fixed-rate",
+   "cls": "money",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.72,
+   "tokens": 64,
+   "mb": 52
+  },
+  {
+   "id": "us-homeownership-q3-2026",
+   "cls": "money",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 2.39,
+   "tokens": 64,
+   "mb": 50
+  },
+  {
+   "id": "uk-accommodation-offset-2027",
+   "cls": "money",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 5.15,
+   "tokens": 110,
+   "mb": 94
+  },
+  {
+   "id": "fed-december-2026",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.7,
+   "tokens": 1856,
+   "mb": 72
+  },
+  {
+   "id": "nobel-physics-2026",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 4.32,
+   "tokens": 1430,
+   "mb": 83
+  },
+  {
+   "id": "swift-reentry-location",
+   "cls": "fresh",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 10.31,
+   "tokens": 32,
+   "mb": 95
+  },
+  {
+   "id": "booker-2026-winner",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 7.57,
+   "tokens": 814,
+   "mb": 78
+  },
+  {
+   "id": "iphone-18-pro-weight",
+   "cls": "product",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 6.15,
+   "tokens": 956,
+   "mb": 77
+  },
+  {
+   "id": "switch-2-battery",
+   "cls": "product",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.65,
+   "tokens": 64,
+   "mb": 51
+  },
+  {
+   "id": "keychron-q1-max-weight",
+   "cls": "product",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 8.97,
+   "tokens": 1062,
+   "mb": 105
+  },
+  {
+   "id": "declaration-no-room-signer",
+   "cls": "history",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 3.61,
+   "tokens": 32,
+   "mb": 69
+  },
+  {
+   "id": "wright-longest-first-day",
+   "cls": "history",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 7.04,
+   "tokens": 64,
+   "mb": 53
+  },
+  {
+   "id": "cologne-cathedral-steps",
+   "cls": "place",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.4,
+   "tokens": 64,
+   "mb": 51
+  },
+  {
+   "id": "beech-forests-countries",
+   "cls": "place",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 8.2,
+   "tokens": 1298,
+   "mb": 64
+  }
+ ]
+}
