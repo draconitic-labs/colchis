@@ -292,6 +292,7 @@ impl App {
             q.push("maker".into());
         }
         let latest = [" latest", " newest", " current", " most recent"].iter().any(|w| format!(" {low}").contains(w)) && ["version", "release", "stable"].iter().any(|w| low.contains(w));
+        let recent = [" latest", " newest", " current", " most recent", " now ", " today"].iter().any(|w| format!(" {low} ").contains(w));
         let figure = text::wants_figure(&question);
         let keys = keywords(&question);
         let names = entities(&question);
@@ -536,7 +537,7 @@ impl App {
             take(vec![Out::Found(fresh_links)], &mut pool, &mut report);
         }
 
-        self.finish(&mut report, pool, &q, figure, latest, &names, o);
+        self.finish(&mut report, pool, &q, figure, latest, recent, &names, o);
         let typed = text::words(&question);
         report.missing = report.missing.iter().map(|t| if t == "maker" { "the maker".into() } else { typed.iter().find(|w| text::stem(w) == *t).unwrap_or(t).clone() }).collect();
         report.millis = begun.elapsed().as_millis();
@@ -549,7 +550,7 @@ impl App {
         text::coverage(q, &format!("{} {} {body}", f.title, f.snippet))
     }
 
-    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, latest: bool, names: &[String], o: &SearchOpts) {
+    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, latest: bool, recent: bool, names: &[String], o: &SearchOpts) {
         if !o.sites.is_empty() {
             // Named sites are a promise: nothing from anywhere else.
             let wanted: Vec<String> = o.sites.iter().filter_map(|s| url::Url::parse(&tidy_url(s)).ok()?.host_str().map(|h| h.trim_start_matches("www.").to_string())).collect();
@@ -588,6 +589,9 @@ impl App {
         let cover: Vec<f32> = pool.iter().map(|f| f.passages.iter().map(|p| text::coverage(q, &format!("{} {} {}", f.title, p.heading, p.text))).fold(0.0, f32::max)).collect();
         // A tracker can lag. It leads only while no publisher's page with a figure is more recent.
         let newer = |t: &Found| latest && pool.iter().any(|f| f.official && f.date > t.date && f.passages.iter().any(|p| text::has_figure(&p.text)));
+        // Asked for the latest, a page from years ago is history.
+        let year_ago = crate::library::day(crate::store::now() / 86_400 - 400);
+        let old = |f: &Found| recent && !f.triggered && f.date.as_ref().is_some_and(|d| *d < year_ago);
         let mut hits: Vec<Hit> = pool
             .iter()
             .enumerate()
@@ -608,6 +612,7 @@ impl App {
                     + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 }
                     - if figure && !f.passages.iter().any(|p| text::has_figure(&p.text)) { 0.3 } else { 0.0 }
                     - if f.url.ends_with("llms.txt") { 0.5 } else { 0.0 };
+                let score = if old(f) { score / 2.0 } else { score };
                 Hit {
                     title: f.title.clone(),
                     url: f.url.clone(),
@@ -669,12 +674,22 @@ impl App {
         }
         // Name the words of the question that no result mentions, so a near miss is not taken for an answer.
         let said = report.hits.iter().map(|h| format!("{} {}", h.title, h.passages.iter().map(|p| format!("{} {} ", p.heading, p.text)).collect::<String>())).collect::<String>();
-        report.missing = q.iter().filter(|t| text::coverage(std::slice::from_ref(t), &said) == 0.0).cloned().collect();
+        let idle = text::terms("latest newest current currently recent today now difference between");
+        report.missing = q.iter().filter(|t| !idle.contains(t) && text::coverage(std::slice::from_ref(t), &said) == 0.0).cloned().collect();
         // Say no more about failures than helps: the ones that hit likely sources.
         let good = report.coverage > 0.6;
         report.misses.retain(|m| m.code != "not_found" && !(good && m.code == "rate_limited"));
-        report.misses.sort_by_key(|m| m.code != "robots_disallow" && m.code != "site_refused");
-        report.misses.truncate(3);
+        // Data sources first, then sites that said no, then passing faults.
+        report.misses.sort_by_key(|m| {
+            if !m.what.contains("://") {
+                0
+            } else if matches!(m.code.as_str(), "robots_disallow" | "site_refused") {
+                1
+            } else {
+                2
+            }
+        });
+        report.misses.truncate(4);
     }
 }
 
