@@ -17,5 +17,5 @@ link = "{url}"
 text = "{extract}"
 classes = ["any"]
 weight = 0.7
-sample = { q = "rust async runtime" }
+sample = { q = "rust async" }
 expect = "(?i)async"

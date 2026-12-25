@@ -9,11 +9,12 @@ rate_ms = 3000
 id = "search"
 about = "Find preprints by words in any field. Supports arXiv prefixes such as ti: and au:."
 params.q = { about = "Words." }
-url = "https://export.arxiv.org/api/query?search_query=all:{q}&max_results={limit}&sortBy=relevance"
+url = "https://export.arxiv.org/api/query?search_query={q|all:all:}&max_results={limit}&sortBy=relevance"
 format = "xml"
 items = "feed.entry"
 title = "{title}"
 link = "{id}"
+full = "https://arxiv.org/pdf/{id|last}"
 text = "{summary}"
 date = "{published}"
 fields = { authors = "author.*.name", category = "primary_category.@term", updated = "updated" }
@@ -21,6 +22,25 @@ classes = ["paper"]
 direct = true
 sample = { q = "gated delta networks" }
 expect = "2412\\.06464"
+
+[[op]]
+id = "title"
+about = "Find a preprint by its exact title or part of it."
+params.q = { about = "Title." }
+url = "https://export.arxiv.org/api/query?search_query=ti:%22{q}%22&max_results={limit}&sortBy=relevance"
+format = "xml"
+items = "feed.entry"
+title = "{title}"
+link = "{id}"
+full = "https://arxiv.org/pdf/{id|last}"
+text = "{summary}"
+date = "{published}"
+fields = { authors = "author.*.name", category = "primary_category.@term" }
+classes = ["paper"]
+ask = "entity"
+direct = true
+sample = { q = "Attention Is All You Need" }
+expect = "1706\\.03762"
 
 [[op]]
 id = "paper"
@@ -31,6 +51,7 @@ format = "xml"
 items = "feed.entry"
 title = "{title}"
 link = "{id}"
+full = "https://arxiv.org/pdf/{id|last}"
 text = "{summary}"
 date = "{published}"
 fields = { authors = "author.*.name", category = "primary_category.@term", comment = "comment" }

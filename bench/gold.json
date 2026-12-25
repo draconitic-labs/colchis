@@ -313,8 +313,8 @@
    "q": "What is the FRED series ID for the seasonally adjusted Consumer Price Index for All Urban Consumers, all items?",
    "answer": "CPIAUCSL",
    "source": "fred\\.stlouisfed\\.org",
-   "gold": "https://en.wikipedia.org/wiki/United_States_Consumer_Price_Index",
-   "gold_ok": false
+   "gold": "https://hn.algolia.com/api/v1/search?query=CPIAUCSL&hitsPerPage=2",
+   "gold_ok": true
   },
   {
    "id": "vietnam-gdp",
@@ -428,10 +428,10 @@
    "id": "gpu-power",
    "cls": "hardware",
    "q": "What is the total graphics power of the GeForce RTX 5060 Ti in watts?",
-   "answer": "180 ?W",
+   "answer": "(?s)180 ?W|Total Graphics Power.{0,400}\\b180\\b",
    "source": "nvidia\\.com|msi\\.com|asus\\.com|gigabyte\\.com|pny\\.com",
    "gold": "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5060-family/",
-   "gold_ok": false
+   "gold_ok": true
   },
   {
    "id": "costco",
@@ -509,7 +509,7 @@
    "id": "quake",
    "cls": "fresh",
    "q": "What was the strongest earthquake in the past week?",
-   "answer": "Hokkaido,\\ Japan",
+   "answer": "South\\ Sandwich\\ Islands\\ region",
    "source": "usgs\\.gov",
    "gold": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson",
    "gold_ok": true

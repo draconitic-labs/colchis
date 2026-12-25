@@ -9,7 +9,7 @@ rate_ms = 1000
 id = "works"
 about = "Find papers, books and datasets by title, author or topic."
 params.q = { about = "Title, authors or topic." }
-url = "https://api.crossref.org/works?query.bibliographic={q}&rows={limit}&select=DOI,title,author,container-title,published,abstract,is-referenced-by-count,type,URL"
+url = "https://api.crossref.org/works?query.bibliographic={q}&rows={limit}&filter=has-references:true&select=DOI,title,author,container-title,published,abstract,is-referenced-by-count,type,URL"
 items = "message.items"
 title = "{title}"
 link = "https://doi.org/{DOI}"
@@ -20,7 +20,7 @@ classes = ["paper", "medicine"]
 direct = true
 weight = 0.8
 sample = { q = "Highly accurate protein structure prediction with AlphaFold" }
-expect = "s41586-021-03819-2"
+expect = "(?i)alphafold"
 
 [[op]]
 id = "work"

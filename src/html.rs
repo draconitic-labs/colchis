@@ -6,7 +6,7 @@ use url::Url;
 const MAX_DEPTH: usize = 180;
 const DROP: &[&str] = &["script", "style", "noscript", "svg", "template", "iframe", "button", "select", "input", "textarea", "canvas", "object", "embed", "dialog", "head", "video", "audio", "link", "meta"];
 const CHROME: &[&str] = &["nav", "footer", "aside"];
-const NOISE: &[&str] = &["cookie", "consent", "breadcrumb", "sidebar", "share", "social", "newsletter", "advert", "promo", "related-posts", "comments", "navbox", "skip-link", "mw-editsection", "reflist", "toc", "headerlink", "pagination", "site-header", "site-footer", "menu", "navigation", "metadata", "noprint", "visually-hidden", "sr-only"];
+const NOISE: &[&str] = &["cookie", "consent", "breadcrumb", "sidebar", "share", "social", "newsletter", "advert", "promo", "related-posts", "references", "reference", "citation-list", "catlinks", "mw-jump-link", "hatnote", "authority-control", "comments", "navbox", "skip-link", "mw-editsection", "reflist", "toc", "headerlink", "pagination", "site-header", "site-footer", "menu", "navigation", "metadata", "noprint", "visually-hidden", "sr-only"];
 
 fn sel(s: &str) -> Selector {
     Selector::parse(s).expect("built-in selector")
@@ -249,6 +249,7 @@ impl Writer<'_> {
                 let href = v.attr("href").filter(|h| !h.starts_with(['#']) && !h.starts_with("javascript:"));
                 match href.and_then(|h| self.base.join(h).ok()) {
                     Some(u) if !self.quiet_links && !label.is_empty() && !label.contains(['\n', '[']) => {
+                        let u = u.as_str().replace('(', "%28").replace(')', "%29");
                         self.out.push_str(&t.replacen(label, &format!("[{label}]({u})"), 1));
                     }
                     _ => self.out.push_str(&t),

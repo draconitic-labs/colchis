@@ -9,7 +9,7 @@ rate_ms = 500
 id = "search"
 about = "Find biomedical papers and preprints by topic, with abstracts."
 params.q = { about = "Topic. Supports fields such as AUTH: and JOURNAL:." }
-url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={q}&format=json&pageSize={limit}&resultType=core"
+url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={q}&format=json&pageSize={limit}&resultType=core&sort=CITED%20desc"
 items = "resultList.result"
 title = "{title|html}"
 link = "https://europepmc.org/article/{source}/{id}"

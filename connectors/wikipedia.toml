@@ -3,7 +3,7 @@ about = "Encyclopedia articles in English."
 home = "https://en.wikipedia.org"
 licence = "CC BY-SA 4.0"
 terms = "https://wikitech.wikimedia.org/wiki/Robot_policy"
-rate_ms = 250
+rate_ms = 500
 
 [[op]]
 id = "search"

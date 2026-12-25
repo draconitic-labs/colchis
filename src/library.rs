@@ -85,6 +85,8 @@ pub struct Op {
     pub weight: Option<f32>,
     /// Records are answers in themselves, so search does not need to open their link.
     pub direct: bool,
+    /// Where the whole document can be read, when that is not the record's link.
+    pub full: String,
     /// A known call and a pattern its answer must contain. Used by the live check.
     pub sample: BTreeMap<String, String>,
     pub expect: String,
@@ -119,6 +121,8 @@ pub struct Record {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub full: String,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub fields: Map<String, Value>,
 }
@@ -288,9 +292,16 @@ impl Library {
                     fields.insert(k.clone(), v);
                 }
             }
-            let r = Record { title: get(&o.title), url: get(&o.link), text: get(&o.text), date: crate::html::iso_date(&get(&o.date)), fields };
-            if !(r.title.is_empty() && r.text.is_empty() && r.fields.is_empty()) {
+            let r = Record { title: get(&o.title), url: get(&o.link), text: get(&o.text), full: get(&o.full), date: crate::html::iso_date(&get(&o.date)), fields };
+            if !(r.title.is_empty() && (r.text.is_empty() || !o.title.is_empty()) && r.fields.is_empty()) && !(r.url.is_empty() && o.link.contains("|need")) {
                 records.push(r);
+            }
+        }
+        if records.is_empty() {
+            // An empty answer may be a passing fault, so it is not worth keeping for long.
+            net.store.put_raw(&format!("api:{url} {}", o.body.as_ref().map(|b| fill_json(b, &vars)).unwrap_or_default()), &bytes, 300);
+            if let Some(e) = data.get("error").filter(|e| !e.is_null()) {
+                return Err(Refusal::Unsupported(format!("{} answered: {}", p.title, scalar(e).chars().take(160).collect::<String>())));
             }
         }
         Ok(Answer { provider: p.id.clone(), op: o.id.clone(), records, request: url, licence: p.licence.clone(), fetched })
@@ -404,6 +415,9 @@ pub fn fill(t: &str, item: &Value, vars: &BTreeMap<String, String>, in_url: bool
         let name = parts.next().unwrap_or("");
         let mut v = if let Some(v) = vars.get(name) {
             v.clone()
+        } else if let Some(h) = name.strip_prefix("hours") {
+            let t = now() + h.parse::<i64>().unwrap_or(0) * 3600;
+            format!("{}T{:02}:{:02}:00", day(t.div_euclid(86_400)), t.rem_euclid(86_400) / 3600, t.rem_euclid(3600) / 60)
         } else if let Some(d) = name.strip_prefix("today") {
             day(now() / 86400 + d.parse::<i64>().unwrap_or(0))
         } else {
@@ -427,9 +441,12 @@ pub fn fill(t: &str, item: &Value, vars: &BTreeMap<String, String>, in_url: bool
                 "last" => v.rsplit(if arg.is_empty() { "/" } else { arg }).next().unwrap_or("").to_string(),
                 "cut" => v.replace(arg, ""),
                 "digits" => v.chars().filter(char::is_ascii_digit).collect(),
+                // Require every word: "a b" with prefix "all:" becomes "all:a AND all:b".
+                "all" => v.split_whitespace().map(|w| format!("{arg}{w}")).collect::<Vec<_>>().join(" AND "),
                 "slug" => v.to_lowercase().split_whitespace().collect::<Vec<_>>().join("-"),
                 "underscore" => v.replace(' ', "_"),
                 "unix" => v.parse::<i64>().map(|s| day(if s > 100_000_000_000 { s / 86_400_000 } else { s / 86400 })).unwrap_or_default(),
+                "need" if v.is_empty() => return String::new(),
                 "or" if v.is_empty() => arg.to_string(),
                 "pre" if !v.is_empty() => format!("{arg}{v}"),
                 _ => v,

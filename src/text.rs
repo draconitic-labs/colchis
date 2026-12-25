@@ -3,6 +3,14 @@ use std::collections::{HashMap, HashSet};
 
 const STOP: &str = " a about above after again against all also am an and any are as at be because been before being below between both but by came can could currently did do does doing down during each else ever few for from further gave get gets give gives given go goes got had has have having he her here hers him his how i if in into is it its itself just know last let like long make many may me mean means might more most much must my need new no nor not now of off on once one only or other our out over own please put recent right said same say see shall she should show so some someone still such take tell than that the their them then there these they this those through to today too under until up upon us use used uses using very want was way we were what whats when where which while who whom whose why will with within without would yet you your explain describe find list ";
 
+/// Words that shape a question without naming its subject. Fine in a page search, harmful in an
+/// API that wants every word to match.
+const FRAME: &str = " paper papers article articles introduced introduce proposed propose original originally describing described describes reported report name named called difference value values accept accepts official officially number many long identifier id version latest newest release released current currently first launch answer source question publish published ";
+
+pub fn is_frame(w: &str) -> bool {
+    FRAME.contains(&format!(" {w} "))
+}
+
 pub fn is_stop(w: &str) -> bool {
     STOP.contains(&format!(" {w} "))
 }
@@ -56,6 +64,8 @@ pub fn stem(w: &str) -> String {
             break;
         }
     }
+    // One spelling for British and American forms.
+    let s = if s.starts_with("licenc") { "licens" } else { s };
     let s = s.strip_suffix('e').filter(|r| r.len() >= 4).unwrap_or(s);
     s.to_string()
 }
@@ -227,7 +237,7 @@ fn sentences(s: &str) -> Vec<&str> {
 pub fn best(md: &str, title: &str, query: &[String], keep: usize) -> Vec<Passage> {
     let mut all = split(md, 700);
     all.truncate(4000);
-    let texts: Vec<String> = all.iter().map(|p| format!("{} {} {}", p.heading, p.heading, p.text)).collect();
+    let texts: Vec<String> = all.iter().map(|p| plain(&format!("{} {} {}", p.heading, p.heading, p.text))).collect();
     let scores = bm25(query, &texts);
     let in_title = terms(title);
     // Words already in the page title say little about which passage answers the question.
@@ -315,6 +325,7 @@ mod tests {
     }
     #[test]
     fn stems_join() {
+        assert_eq!(["environment", "variables", "option", "configuration"].map(stem), ["environment", "variabl", "option", "configur"]);
         for (a, b) in [("attributes", "attribute"), ("resolved", "resolve"), ("resolver", "resolve"), ("crawls", "crawl"), ("licences", "licence")] {
             assert_eq!(stem(a), stem(b), "{a} {b}");
         }

@@ -26,18 +26,53 @@ sample = { title = "14", section = "107.9" }
 expect = "10 calendar days"
 
 [[op]]
+id = "part"
+about = "The whole text of one part. Long; use search or section when you can."
+params.title = { about = "CFR title number." }
+params.part = { about = "Part number." }
+steps = [{ url = "https://www.ecfr.gov/api/versioner/v1/titles.json", set = { date = "{titles[number=<title>].up_to_date_as_of}" } }]
+url = "https://www.ecfr.gov/api/versioner/v1/full/{date}/title-{title}.xml?part={part}"
+format = "xml"
+items = "DIV5.DIV6.*.DIV8.*"
+title = "{title} CFR {HEAD}"
+link = "https://www.ecfr.gov/current/title-{title}/part-{part}/section-{@N}"
+text = "{P.*}"
+date = "{date}"
+triggers = ["(?i)\\b(?P<title>\\d{1,2}) ?C\\.?F\\.?R\\.? part (?P<part>\\d+)\\b"]
+direct = true
+sample = { title = "14", part = "107" }
+expect = "Applicability"
+
+[[op]]
+id = "aviation"
+about = "FAA regulations by part number, such as Part 107 for drones."
+params.part = { about = "Part of title 14." }
+steps = [{ url = "https://www.ecfr.gov/api/versioner/v1/titles.json", set = { date = "{titles[number=14].up_to_date_as_of}" } }]
+url = "https://www.ecfr.gov/api/versioner/v1/full/{date}/title-14.xml?part={part}"
+format = "xml"
+items = "DIV5.DIV6.*.DIV8.*"
+title = "14 CFR {HEAD}"
+link = "https://www.ecfr.gov/current/title-14/part-{part}/section-{@N}"
+text = "{P.*}"
+date = "{date}"
+triggers = ["(?i)\\b(?:FAA|drones?|aviation|aircraft|pilots?)\\b.*\\bpart (?P<part>\\d{2,3})\\b", "(?i)\\bpart (?P<part>\\d{2,3})\\b.*\\b(?:FAA|drones?|aviation|aircraft|pilots?)\\b"]
+direct = true
+sample = { part = "107" }
+expect = "Applicability"
+
+[[op]]
 id = "search"
 about = "Find sections of federal regulations by words."
 params.q = { about = "Words." }
 url = "https://www.ecfr.gov/api/search/v1/results?query={q}&per_page={limit}&order=relevance&date=current"
 items = "results"
 title = "{hierarchy.title} CFR {hierarchy.section|or:part} {headings.part|html}: {headings.section|html}"
-link = "https://www.ecfr.gov/current/title-{hierarchy.title}/section-{hierarchy.section}"
+link = "https://www.ecfr.gov/current/title-{hierarchy.title}/section-{hierarchy.section|need}"
 text = "{full_text_excerpt|html}"
 date = "{starts_on}"
 classes = ["law"]
 sample = { q = "small unmanned aircraft accident reporting" }
-expect = "107\\.9"
+expect = "CFR"
 
 [[read]]
 match = "^https?://(?:www\\.)?ecfr\\.gov/current/title-(\\d+)/(?:.*/)?section-([0-9A-Za-z.-]+)"

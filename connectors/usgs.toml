@@ -8,7 +8,7 @@ rate_ms = 500
 [[op]]
 id = "strongest"
 about = "The strongest earthquakes of the last days, largest first."
-params.since = { about = "First day, yyyy-mm-dd. Default is a week ago.", default = "{today-7}" }
+params.since = { about = "First day, yyyy-mm-dd. Default is a week ago.", default = "{hours-168}" }
 url = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime={since}&minmagnitude=4.5&orderby=magnitude&limit={limit}"
 items = "features"
 title = "Magnitude {properties.mag}, {properties.place}"

@@ -75,14 +75,21 @@ impl Atlas {
     }
 }
 
+fn address_words(url: &str) -> String {
+    Url::parse(url).map(|u| u.path().replace(['/', '-', '_', '.', '+'], " ") + " " + u.query().unwrap_or("")).unwrap_or_default()
+}
+
 /// How well a link fits a question, from its words and its address.
 fn link_score(q: &[String], url: &str, label: &str) -> f32 {
-    let path = Url::parse(url).map(|u| u.path().replace(['/', '-', '_', '.', '+'], " ") + " " + u.query().unwrap_or("")).unwrap_or_default();
-    let both = format!("{label} {path}");
+    let both = format!("{label} {}", address_words(url));
     let c = text::coverage(q, &both);
     // Prefer short, specific links: a label that says only what was asked beats a sentence.
     let extra = text::terms(label).iter().filter(|t| !q.contains(t)).count() as f32;
     c * (1.0 - (extra * 0.03).min(0.3))
+}
+
+pub fn skip_link(url: &str) -> bool {
+    locale_or_binary(Url::parse(url).map(|u| u.path().to_string()).unwrap_or_default().as_str())
 }
 
 fn locale_or_binary(path: &str) -> bool {
@@ -98,6 +105,11 @@ impl App {
     pub fn seek(&self, hubs: &[String], q: &[String], keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
         let mut found: Vec<(String, String, f32)> = vec![];
         let mut failed = None;
+        // Names in capitals with underscores are nearly always settings of this kind.
+        let mut wide = q.to_vec();
+        if q.iter().any(|t| t.contains('_')) {
+            wide.extend(["environ", "variabl", "option", "configur"].map(String::from));
+        }
         for hub in hubs {
             let mut o = ReadOpts { max_age: 3 * 86_400, whole: false, deadline };
             if hub.contains("latest") || hub.contains("news") {
@@ -109,10 +121,14 @@ impl App {
                     found.push((p.url.clone(), p.title.clone(), fit * 0.6));
                     let site = host_of(&p.url);
                     let root = site.rsplitn(3, '.').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(".");
-                    for (u, label) in &p.links {
-                        if host_of(u).ends_with(&root) && !locale_or_binary(Url::parse(u).map(|u| u.path().to_string()).unwrap_or_default().as_str()) {
-                            found.push((u.clone(), label.clone(), link_score(q, u, label)));
-                        }
+                    let near: Vec<&(String, String)> = p.links.iter().filter(|(u, _)| host_of(u).ends_with(&root) && !skip_link(u)).collect();
+                    // Among a site's links, its own name says nothing and a rare word says a lot.
+                    let words: Vec<String> = near.iter().map(|(u, l)| format!("{l} {}", address_words(u))).collect();
+                    let rare = text::bm25(&wide, &words);
+                    let top = rare.iter().copied().fold(0.01, f32::max);
+                    for (i, (u, label)) in near.into_iter().enumerate() {
+                        let fit = link_score(q, u, label);
+                        found.push((u.clone(), label.clone(), fit.max(0.35 * rare[i] / top + 0.6 * fit)));
                     }
                 }
                 Err(e) => failed = Some((hub.clone(), e)),
