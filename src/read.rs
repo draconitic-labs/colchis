@@ -37,6 +37,11 @@ pub fn tidy_url(raw: &str) -> String {
     u.into()
 }
 
+/// An address without the place inside the page.
+pub fn bare(url: &str) -> &str {
+    url.split('#').next().unwrap_or(url)
+}
+
 /// Links in a Markdown document, each with the rest of its line: in an llms.txt that is what the
 /// page is about.
 fn text_links(text: &str, base: &url::Url) -> Vec<(String, String)> {

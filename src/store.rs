@@ -33,7 +33,7 @@ pub struct Page {
     /// Outgoing links as (absolute URL, anchor text).
     pub links: Vec<(String, String)>,
     pub note: Option<String>,
-    /// How to ask this site itself: "sphinx BASE", "mkdocs BASE" or "form ADDRESS-WITH-{q}".
+    /// How to ask this site itself: "sphinx BASE", "mkdocs BASE", "mdbook INDEX" or "form ADDRESS-WITH-{q}".
     pub finder: Option<String>,
 }
 
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS raw(key TEXT PRIMARY KEY, body BLOB, fetched INT, exp
 CREATE TABLE IF NOT EXISTS hosts(host TEXT PRIMARY KEY, next_ms INT, hold INT DEFAULT 0);
 ";
 /// Raise this when page extraction changes: pages kept by an older version are read again.
-const EXTRACTOR: i64 = 3;
+const EXTRACTOR: i64 = 4;
 
 impl Store {
     pub fn open(path: &Path, max_mb: u64) -> rusqlite::Result<Store> {

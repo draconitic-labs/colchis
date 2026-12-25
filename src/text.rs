@@ -68,7 +68,8 @@ pub fn stem(w: &str) -> String {
             && r.len() >= keep
             && !(suffix == "s" && r.ends_with(['s', 'u', 'i']))
         {
-            s = r;
+            // "Setting" is "set" with a doubled letter.
+            s = if matches!(suffix, "ing" | "ings" | "ed") { ["tt", "nn", "pp", "gg", "mm"].iter().find(|d| r.ends_with(*d)).map_or(r, |_| &r[..r.len() - 1]) } else { r };
             break;
         }
     }
@@ -101,8 +102,10 @@ pub fn terms(s: &str) -> Vec<String> {
         if seen.insert(t.clone()) {
             out.push(t);
         }
-        if w.contains(['-', '_']) {
-            for p in w.split(['-', '_']).filter(|p| p.len() > 2 && !is_stop(p)) {
+        // The parts of an identifier too: json.dumps, work_mem. Not of a version: 3.14.
+        let name = w.starts_with(|c: char| c.is_alphabetic());
+        if w.contains(['-', '_']) || (name && w.contains('.')) {
+            for p in w.split(['-', '_', '.']).filter(|p| (p.len() > 2 || (name && w.contains('.') && p.len() == 2)) && !is_stop(p)) {
                 let t = stem(p);
                 if seen.insert(t.clone()) {
                     out.push(t);
@@ -180,13 +183,21 @@ pub fn coverage(query: &[String], text: &str) -> f32 {
     }
     if all == 0.0 { 0.0 } else { hit / all }
 }
+/// Like `coverage` for each of a group of texts, but a word counts by how rare it is among them.
+pub fn rare_coverage(query: &[String], texts: &[String]) -> Vec<f32> {
+    let bags: Vec<HashSet<String>> = texts.iter().map(|t| bag(t).into_iter().collect()).collect();
+    let rare: Vec<f32> = query.iter().map(|q| bags.iter().filter(|b| b.contains(q)).count()).map(|d| if d == 0 { 0.0 } else { (bags.len() as f32 / d as f32).ln_1p() }).collect();
+    let all = rare.iter().sum::<f32>().max(0.01);
+    bags.iter().map(|b| query.iter().zip(&rare).filter(|(q, _)| b.contains(*q)).map(|(_, r)| r).sum::<f32>() / all).collect()
+}
 /// Digits and long words say more than short plain ones.
 pub fn weight(term: &str) -> f32 {
     let digits = term.bytes().filter(u8::is_ascii_digit).count();
     // A year is in many texts; a version or model number is in few.
     if digits == 4 && term.len() == 4 && term.starts_with(['1', '2']) {
         1.0
-    } else if digits > 0 {
+    } else if digits > 0 || term.trim_matches(['.', '_']).contains(['.', '_']) {
+        // So is an identifier: work_mem, json.dumps.
         2.0
     } else {
         (term.chars().count() as f32 / 6.0).clamp(0.6, 1.6)
@@ -450,6 +461,8 @@ mod tests {
             ("weighs", "weight"),
             ("geological", "geologic"),
             ("northern", "north"),
+            ("setting", "set"),
+            ("planned", "plan"),
         ] {
             assert_eq!(stem(a), stem(b), "{a} {b}");
         }

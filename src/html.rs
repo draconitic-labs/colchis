@@ -448,13 +448,29 @@ pub fn extract(raw: &str, url: &Url, whole: bool) -> Extracted {
         .unwrap_or_default();
     let mut links = vec![];
     let mut seen = std::collections::HashSet::new();
+    let mut here = url.clone();
+    here.set_fragment(None);
     for a in doc.select(&sel("a[href]")) {
         let Some(mut u) = a.value().attr("href").and_then(|h| base.join(h.trim()).ok()) else { continue };
+        // An index names places inside a page, so the place is kept, except on the page itself.
+        let place = u.fragment().map(str::to_string);
         u.set_fragment(None);
-        if !matches!(u.scheme(), "http" | "https") || hidden(&a) || links.len() >= 3000 {
+        if u != here {
+            u.set_fragment(place.as_deref());
+        }
+        if !matches!(u.scheme(), "http" | "https") || hidden(&a) || links.len() >= 12_000 {
             continue;
         }
-        let label = clean(a.text().collect::<Vec<_>>().join(" "));
+        let mut label = clean(a.text().collect::<Vec<_>>().join(" "));
+        // In an index the entry stands before its links: "work_mem parameter, <a>Memory</a>".
+        if let Some(item) = a.parent().filter(|p| p.value().as_element().is_some_and(|e| matches!(e.name(), "dt" | "li"))) {
+            let entry: String = item.children().take_while(|c| c.id() != a.id()).filter_map(|c| c.value().as_text().map(|t| t.to_string())).collect();
+            let entry = clean(entry);
+            let entry = entry.trim_end_matches([',', ':', ' ']);
+            if entry.chars().any(char::is_alphanumeric) && entry.len() < 80 {
+                label = format!("{entry} {label}").trim().to_string();
+            }
+        }
         if seen.insert(u.to_string()) {
             links.push((u.to_string(), label));
         }
@@ -475,6 +491,14 @@ fn finder(doc: &Html, base: &Url) -> Option<String> {
     for s in doc.select(&sel("script[src]")).filter_map(|s| s.value().attr("src")) {
         if let Some(i) = s.find("_static/").filter(|_| s.contains("doctools.js") || s.contains("documentation_options.js") || s.contains("searchtools.js")) {
             return Some(format!("sphinx {}", base.join(if i == 0 { "./" } else { &s[..i] }).ok()?));
+        }
+    }
+    for s in doc.select(&sel("script:not([src])")).map(|s| s.text().collect::<String>()) {
+        // mdBook writes both of these on every page.
+        let var = |name: &str| s.split_once(&format!("{name} = \"")).and_then(|(_, r)| r.split_once('"')).map(|(v, _)| v.to_string());
+        if let Some(root) = var("path_to_root") {
+            let file = var("path_to_searchindex_js").unwrap_or_else(|| "searchindex.js".into());
+            return Some(format!("mdbook {}", base.join(if root.is_empty() { "./" } else { &root }).ok()?.join(&file).ok()?));
         }
     }
     if meta(doc, &["generator"]).is_some_and(|g| g.to_lowercase().starts_with("mkdocs")) {
@@ -581,8 +605,18 @@ mod tests {
         let f = |raw: &str| extract(raw, &Url::parse("https://d.org/3/library/x.html").unwrap(), false).page.finder.unwrap_or_default();
         assert_eq!(f("<script src='../_static/doctools.js?v=9'></script>"), "sphinx https://d.org/3/");
         assert_eq!(f("<meta name=generator content='mkdocs-1.6'><script id=__config type=application/json>{\"base\":\"../..\"}</script>"), "mkdocs https://d.org/");
+        assert_eq!(f("<script>const path_to_root = \"../\"; window.path_to_searchindex_js = \"searchindex-ab.js\";</script>"), "mdbook https://d.org/3/searchindex-ab.js");
         assert_eq!(f("<form action=/find><input type=hidden name=lang value=en><input type=search name=words></form>"), "form https://d.org/find?lang=en&words={q}");
         assert_eq!(f("<form action=https://www.google.com/search><input name=q></form><form method=post><input name=q></form>"), "");
+    }
+    #[test]
+    fn index_entries_name_their_links() {
+        let l =
+            extract("<dl><dt>work_mem parameter, <a href='r.html#MEM'>Memory</a></dt></dl><p>See <a href=/x#a>one</a> <a href=/x#b>two</a></p>", &Url::parse("https://d.org/i.html").unwrap(), false)
+                .page
+                .links;
+        let l: Vec<_> = l.iter().map(|(u, t)| (u.as_str(), t.as_str())).collect();
+        assert_eq!(l, [("https://d.org/r.html#MEM", "work_mem parameter Memory"), ("https://d.org/x#a", "one"), ("https://d.org/x#b", "two")]);
     }
     #[test]
     fn misleading_class_names_do_not_hide_the_page() {

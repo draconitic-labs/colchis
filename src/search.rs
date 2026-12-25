@@ -3,7 +3,7 @@
 use crate::library::{self, Op, Provider};
 use crate::net::Refusal;
 use crate::read::{ReadOpts, tidy_url};
-use crate::site::host_of;
+use crate::site::{Seek, host_of};
 use crate::{App, text};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -158,11 +158,14 @@ type Job = Box<dyn FnOnce() -> Vec<Out> + Send>;
 enum Out {
     Found(Vec<Found>),
     Miss(Miss),
+    /// A way into a site that was shut. Worth saying only when the answer was not found another way.
+    Shut(Miss),
     Asked(String),
 }
 
 /// Run jobs together and collect what arrives before the deadline. Late work still fills the cache.
-fn gather(jobs: Vec<Job>, deadline: Instant) -> Vec<Out> {
+/// The number is how many did not finish.
+fn gather(jobs: Vec<Job>, deadline: Instant) -> (Vec<Out>, usize) {
     let (tx, rx) = mpsc::channel();
     let mut left = jobs.len();
     for job in jobs {
@@ -183,7 +186,16 @@ fn gather(jobs: Vec<Job>, deadline: Instant) -> Vec<Out> {
         }
         left -= 1;
     }
-    out
+    (out, left)
+}
+
+/// A question, taken apart for looking inside a site.
+#[derive(Clone)]
+struct Asked {
+    q: Vec<String>,
+    keys: Vec<String>,
+    latest: bool,
+    render: bool,
 }
 
 impl App {
@@ -249,14 +261,21 @@ impl App {
         }
     }
 
-    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, keys: Vec<String>, latest: bool, render: bool, name: String, prior: f32, deadline: Instant) -> Job {
-        let app = self.clone();
-        Box::new(move || match app.seek(&hubs, &terms, &keys, latest, render, 5, deadline) {
-            Ok(links) => {
-                let found = links.into_iter().map(|(url, title, s)| Found { url, title, via: vec![name.clone()], prior: prior * (0.3 + s), official: true, ..Default::default() }).collect();
-                vec![Out::Asked(name), Out::Found(found)]
+    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, ask: &Asked, name: String, prior: f32, named: bool, deadline: Instant) -> Job {
+        let (app, ask) = (self.clone(), ask.clone());
+        Box::new(move || {
+            let s = Seek { q: &ask.q, keys: &ask.keys, latest: ask.latest, render: ask.render, named, deadline };
+            match app.seek(&hubs, if named { 8 } else { 5 }, &s) {
+                Ok((links, shut)) => {
+                    let found = links.into_iter().map(|(url, title, s)| Found { url, title, via: vec![name.clone()], prior: prior * (0.3 + s), official: true, ..Default::default() }).collect();
+                    let shut = shut.into_iter().map(|(url, e)| {
+                        let advice = e.is_no().then(|| "Its own search or lists are closed to automated readers, so only its links and sitemap were used.".to_string());
+                        Out::Shut(Miss { advice, ..app.miss(&url, &url, &e) })
+                    });
+                    [Out::Asked(name), Out::Found(found)].into_iter().chain(shut).collect()
+                }
+                Err((url, e)) => vec![Out::Miss(app.miss(&url, &url, &e))],
             }
-            Err((url, e)) => vec![Out::Miss(app.miss(&url, &url, &e))],
         })
     }
 
@@ -294,7 +313,9 @@ impl App {
         let question: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(600).collect();
         let end = begun + Duration::from_secs(o.seconds.clamp(3, 60));
         let render = o.render;
-        let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * 0.45);
+        let named = !o.sites.is_empty();
+        // Finding the page is most of the work inside a named site.
+        let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * if named { 0.6 } else { 0.45 });
         let mut q = text::terms(&question);
         // "Who makes X" is only answered by text that names a maker.
         let low = question.to_lowercase();
@@ -306,6 +327,7 @@ impl App {
         let figure = text::wants_figure(&question);
         let keys = keywords(&question);
         let names = entities(&question);
+        let asked = Asked { q: q.clone(), keys: keys.clone(), latest, render };
         // "What were Apple's sales" should not make "What" look like a company.
         let bare = question.split(' ').skip_while(|w| text::is_stop(&w.to_lowercase())).collect::<Vec<_>>().join(" ");
         let mut classes = self.atlas.classes(&question);
@@ -371,16 +393,16 @@ impl App {
             let sites = self.atlas.sites(&question);
             for s in sites.iter().take(4) {
                 let name = format!("site:{}", s.names[0].replace('\\', ""));
-                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), keys.clone(), latest, render, name, 1.0, first));
+                jobs.push(self.seek_job(s.hubs.clone(), &asked, name, 1.0, false, first));
             }
             // A question that names a company or project: look on its own site.
             if sites.is_empty() && jobs_direct == 0 {
                 let mut longest: Vec<&String> = names.iter().filter(|n| n.len() > 2).collect();
                 longest.sort_by_key(|n| std::cmp::Reverse(n.len()));
                 for n in longest.into_iter().take(1) {
-                    let (app, terms, keys, n) = (self.clone(), q.clone(), keys.clone(), n.clone());
+                    let (app, asked, n) = (self.clone(), asked.clone(), n.clone());
                     jobs.push(Box::new(move || match app.website(&n, first) {
-                        Some(site) => app.seek_job(vec![site], terms, keys, latest, render, format!("website of {n}"), 0.9, first)(),
+                        Some(site) => app.seek_job(vec![site], &asked, format!("website of {n}"), 0.9, false, first)(),
                         None => vec![],
                     }));
                 }
@@ -427,11 +449,12 @@ impl App {
                         }));
                     }
                 }
-                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), keys.clone(), latest, render, format!("site:{s}"), 1.0, first));
+                jobs.push(self.seek_job(vec![tidy_url(s)], &asked, format!("site:{s}"), 1.0, true, first));
             }
         }
 
         let mut report = Report::default();
+        let (mut shut, mut late) = (vec![], 0);
         let mut pool: Vec<Found> = vec![];
         let mut place: HashMap<String, usize> = HashMap::new();
         let mut take = |outs: Vec<Out>, pool: &mut Vec<Found>, report: &mut Report| {
@@ -443,6 +466,7 @@ impl App {
                             report.misses.push(m);
                         }
                     }
+                    Out::Shut(m) => shut.push(m),
                     Out::Found(list) => {
                         for f in list {
                             let key = f.url.trim_end_matches('/').replacen("http://", "https://", 1).replacen("://www.", "://", 1) + if f.direct { &f.title } else { "" };
@@ -475,7 +499,9 @@ impl App {
                 }
             }
         };
-        take(gather(jobs, first + Duration::from_millis(300)), &mut pool, &mut report);
+        let (outs, n) = gather(jobs, first + Duration::from_millis(300));
+        late += n;
+        take(outs, &mut pool, &mut report);
         for f in pool.iter_mut().filter(|f| f.opened && f.passages.is_empty()) {
             f.passages = text::best(&f.snippet, &f.title, &q, figure, 4);
         }
@@ -497,7 +523,7 @@ impl App {
             for i in order {
                 let host = url::Url::parse(&pool[i].url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
                 let n = hosts.entry(host).or_default();
-                if *n >= 3 || jobs.len() >= if round == 0 { 9 } else { 5 } {
+                if *n >= (if named { 5 } else { 3 }) || jobs.len() >= if round == 0 { 9 } else { 5 } {
                     continue;
                 }
                 *n += 1;
@@ -521,11 +547,13 @@ impl App {
                                 let mut l: Vec<_> = p
                                     .links
                                     .iter()
+                                    .map(|(u, t)| (crate::read::bare(u), t))
                                     .map(|(u, t)| (text::coverage(&q, &format!("{t} {}", u.replace(['/', '-', '_', '.'], " "))), u, t))
                                     .filter(|x| x.0 > 0.45 && !crate::site::skip_link(x.1))
                                     .collect();
                                 l.sort_by(|a, b| b.0.total_cmp(&a.0));
-                                l.into_iter().take(3).map(|(_, u, t)| (u.clone(), t.clone())).collect()
+                                let mut seen = HashSet::new();
+                                l.into_iter().filter(|x| seen.insert(x.1)).take(3).map(|(_, u, t)| (u.to_string(), t.clone())).collect()
                             } else {
                                 vec![]
                             };
@@ -546,7 +574,8 @@ impl App {
                 }));
             }
             let stop = if round == 0 { now + (end - now).mul_f32(0.6) } else { end };
-            let outs = gather(jobs, stop);
+            let (outs, n) = gather(jobs, stop);
+            late += n;
             let mut fresh_links = vec![];
             for out in outs {
                 match out {
@@ -575,9 +604,35 @@ impl App {
 
         self.finish(&mut report, pool, &q, figure, latest, recent, &names, o);
         let typed = text::words(&question);
-        report.missing = report.missing.iter().map(|t| if t == "maker" { "the maker".into() } else { typed.iter().find(|w| text::stem(w) == *t).unwrap_or(t).clone() }).collect();
+        let as_typed = |t: &String| if t == "maker" { "the maker".into() } else { typed.iter().find(|w| text::stem(w) == *t).unwrap_or(t).clone() };
+        report.missing = report.missing.iter().map(as_typed).collect();
+        if report.hits.is_empty() || report.coverage < 0.6 {
+            shut.truncate(3);
+            report.misses.extend(shut);
+        }
+        if report.hits.is_empty() {
+            report.misses.push(self.why_nothing(&report, late, o));
+        }
         report.millis = begun.elapsed().as_millis();
         report
+    }
+
+    /// Finding nothing always comes with the reason.
+    fn why_nothing(&self, r: &Report, late: usize, o: &SearchOpts) -> Miss {
+        let mut why = match r.considered.first() {
+            Some(best) => {
+                let near = best.split(' ').next_back().unwrap_or("");
+                let lacks = if r.missing.is_empty() { "no passage that fits the question".to_string() } else { format!("no passage that fits; it does not mention {}", r.missing.join(", ")) };
+                format!("Weighed {} pages and records. The closest, {near}, has {lacks}.", r.considered.len())
+            }
+            None if r.asked.is_empty() => "No source could be asked.".to_string(),
+            None => format!("Asked {} and got no page whose title, address or link fits the question.", r.asked.join(", ")),
+        };
+        if late > 0 {
+            why += &format!(" {late} lookups did not finish within {} s.", o.seconds.clamp(3, 60));
+        }
+        let advice = if late > 0 { "Ask again: what arrived late is now cached." } else { "Try the words the publisher would use, or map the site and read the page." };
+        Miss { what: "this search".into(), code: if late > 0 { "timeout" } else { "no_match" }.into(), why, advice: Some(advice.into()) }
     }
 
     /// How well what we hold about a source covers the question.
@@ -672,6 +727,7 @@ impl App {
             .collect();
         let mut order: Vec<usize> = (0..hits.len()).collect();
         order.sort_by(|a, b| hits[*b].score.total_cmp(&hits[*a].score));
+        let order_first = order.first().copied();
         report.coverage = order.first().map_or(0.0, |i| if pool[*i].triggered { cover[*i].max(0.6) } else { cover[*i] });
         // Leave out what merely shares a word. An empty answer is more useful than a wrong page.
         let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.6).max(0.45);
@@ -720,6 +776,10 @@ impl App {
         }
         // Name the words of the question that no result mentions, so a near miss is not taken for an answer.
         let said = report.hits.iter().map(|h| format!("{} {}", h.title, h.passages.iter().map(|p| format!("{} {} ", p.heading, p.text)).collect::<String>())).collect::<String>();
+        let said = match order_first {
+            Some(i) if report.hits.is_empty() => format!("{} {}", pool[i].title, pool[i].passages.iter().map(|p| format!("{} {} ", p.heading, p.text)).collect::<String>()),
+            _ => said,
+        };
         let idle = text::terms("latest newest current currently recent today now difference between");
         report.missing = q.iter().filter(|t| !idle.contains(t) && text::coverage(std::slice::from_ref(t), &said) == 0.0).cloned().collect();
         // Say no more about failures than helps: the ones that hit likely sources.
