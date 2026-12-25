@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Ask one tool every benchmark question and score its raw output.
 
-  run.py NAME [--split dev|test|all] [--file SET.tsv] [--pause SECONDS] [--warm] -- command ... {q}
+  run.py NAME [--split dev|test|all] [--file SET.tsv] [--sites SITES.tsv] [--pause SECONDS] [--warm] -- command ... {q} [{s}]
+
+{s}: the site named for the question in SITES.tsv (id, tab, site)
 
 answer: the expected answer appears in the text a model would see
 source: an accepted authoritative source is among the results
@@ -18,12 +20,13 @@ tmp=None
 env=dict(os.environ)
 if "--warm" not in opts:
     tmp=tempfile.mkdtemp(prefix="colchis-bench-",dir=os.path.expanduser("~/.cache")); env["COLCHIS_DATA"]=tmp
+S=dict(l.rstrip("\n").split("\t") for l in open(opts[opts.index("--sites")+1]) if l.strip() and l[0]!="#") if "--sites" in opts else {}
 rows=[]
 pause=float(opts[opts.index("--pause")+1]) if "--pause" in opts else 0 # an agent does not ask twelve questions a minute
 for i,q in Q:
     if rows: time.sleep(pause)
     t=time.time()
-    p=subprocess.run(["/usr/bin/time","-f","RSS %M"]+[c.replace("{q}",q["q"]) for c in cmd],capture_output=True,text=True,env=env,timeout=120)
+    p=subprocess.run(["/usr/bin/time","-f","RSS %M"]+[c.replace("{q}",q["q"]).replace("{s}",S.get(q["id"],"")) for c in cmd],capture_output=True,text=True,env=env,timeout=120)
     dt=time.time()-t; o=p.stdout; m=re.search(r"RSS (\d+)",p.stderr)
     urls=" ".join(re.findall(r"https?://[^\s\"'<>)]+",o))
     r=dict(id=q["id"],cls=q["cls"],split="dev" if i%2==0 else "test",answer=bool(re.search(q["answer"],o)),source=bool(re.search(q["source"],urls)),secs=round(dt,2),tokens=len(o)//4,mb=int(m[1])//1024 if m else None)

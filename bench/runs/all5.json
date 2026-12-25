@@ -1,0 +1,619 @@
+{
+ "summary": {
+  "name": "all5",
+  "split": "all",
+  "date": "2026-12-25",
+  "n": 60,
+  "answer": 47,
+  "source": 55,
+  "both": 47,
+  "fresh_answer": 11,
+  "fresh_n": 12,
+  "median_s": 4.654999999999999,
+  "p90_s": 9.86,
+  "median_tokens": 1404.0,
+  "max_mb": 149
+ },
+ "rows": [
+  {
+   "id": "msi-slot",
+   "cls": "hardware",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.39,
+   "tokens": 101,
+   "mb": 54
+  },
+  {
+   "id": "ollama-gpus",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.75,
+   "tokens": 1997,
+   "mb": 61
+  },
+  {
+   "id": "cuda-order",
+   "cls": "software",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 7.55,
+   "tokens": 125,
+   "mb": 62
+  },
+  {
+   "id": "kokoro",
+   "cls": "ai",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.67,
+   "tokens": 1553,
+   "mb": 59
+  },
+  {
+   "id": "voxtral",
+   "cls": "ai",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.07,
+   "tokens": 321,
+   "mb": 65
+  },
+  {
+   "id": "inkling",
+   "cls": "ai",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.96,
+   "tokens": 2052,
+   "mb": 71
+  },
+  {
+   "id": "gdn",
+   "cls": "paper",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 7.48,
+   "tokens": 1236,
+   "mb": 60
+  },
+  {
+   "id": "llama-split",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.51,
+   "tokens": 1348,
+   "mb": 69
+  },
+  {
+   "id": "ollama-latest",
+   "cls": "release",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.39,
+   "tokens": 1429,
+   "mb": 59
+  },
+  {
+   "id": "rust-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.46,
+   "tokens": 1962,
+   "mb": 67
+  },
+  {
+   "id": "ureq-resolver",
+   "cls": "code",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.54,
+   "tokens": 1217,
+   "mb": 54
+  },
+  {
+   "id": "tokio-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.47,
+   "tokens": 1356,
+   "mb": 69
+  },
+  {
+   "id": "pg-uuidv7",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.66,
+   "tokens": 1584,
+   "mb": 65
+  },
+  {
+   "id": "fts5-bm25",
+   "cls": "docs",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 9.15,
+   "tokens": 1111,
+   "mb": 60
+  },
+  {
+   "id": "py-freethread",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 7.84,
+   "tokens": 2054,
+   "mb": 149
+  },
+  {
+   "id": "http-421",
+   "cls": "standard",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 5.97,
+   "tokens": 1646,
+   "mb": 74
+  },
+  {
+   "id": "robots-size",
+   "cls": "standard",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.22,
+   "tokens": 852,
+   "mb": 56
+  },
+  {
+   "id": "git-rerere",
+   "cls": "docs",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.96,
+   "tokens": 1886,
+   "mb": 70
+  },
+  {
+   "id": "sorted-array",
+   "cls": "code",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 3.44,
+   "tokens": 830,
+   "mb": 55
+  },
+  {
+   "id": "memhigh",
+   "cls": "docs",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 5.81,
+   "tokens": 96,
+   "mb": 61
+  },
+  {
+   "id": "popover",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.1,
+   "tokens": 1126,
+   "mb": 72
+  },
+  {
+   "id": "express-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.9,
+   "tokens": 1228,
+   "mb": 60
+  },
+  {
+   "id": "xz-cve",
+   "cls": "security",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.4,
+   "tokens": 1373,
+   "mb": 54
+  },
+  {
+   "id": "alphafold",
+   "cls": "paper",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 6.69,
+   "tokens": 580,
+   "mb": 70
+  },
+  {
+   "id": "transformer-heads",
+   "cls": "paper",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 8.61,
+   "tokens": 1423,
+   "mb": 64
+  },
+  {
+   "id": "step1",
+   "cls": "medicine",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 7.27,
+   "tokens": 1587,
+   "mb": 70
+  },
+  {
+   "id": "select-hr",
+   "cls": "medicine",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 11.93,
+   "tokens": 1605,
+   "mb": 74
+  },
+  {
+   "id": "base-edit",
+   "cls": "paper",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.73,
+   "tokens": 1396,
+   "mb": 66
+  },
+  {
+   "id": "rule10b5",
+   "cls": "law",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 14.31,
+   "tokens": 1412,
+   "mb": 57
+  },
+  {
+   "id": "loper",
+   "cls": "law",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.08,
+   "tokens": 1722,
+   "mb": 66
+  },
+  {
+   "id": "part107",
+   "cls": "law",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 6.27,
+   "tokens": 1738,
+   "mb": 61
+  },
+  {
+   "id": "noncompete",
+   "cls": "law",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.36,
+   "tokens": 1383,
+   "mb": 56
+  },
+  {
+   "id": "apple-sales",
+   "cls": "finance",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 11.91,
+   "tokens": 1203,
+   "mb": 62
+  },
+  {
+   "id": "unemployment",
+   "cls": "fresh",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 8.53,
+   "tokens": 2080,
+   "mb": 62
+  },
+  {
+   "id": "cpi-series",
+   "cls": "finance",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 9.86,
+   "tokens": 2044,
+   "mb": 75
+  },
+  {
+   "id": "vietnam-gdp",
+   "cls": "finance",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.36,
+   "tokens": 999,
+   "mb": 54
+  },
+  {
+   "id": "us-debt",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.82,
+   "tokens": 1241,
+   "mb": 52
+  },
+  {
+   "id": "openfda-limit",
+   "cls": "docs",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.49,
+   "tokens": 1874,
+   "mb": 67
+  },
+  {
+   "id": "boise",
+   "cls": "data",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 11.86,
+   "tokens": 1340,
+   "mb": 60
+  },
+  {
+   "id": "surmount",
+   "cls": "medicine",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.12,
+   "tokens": 1808,
+   "mb": 59
+  },
+  {
+   "id": "isotretinoin",
+   "cls": "medicine",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.39,
+   "tokens": 1303,
+   "mb": 57
+  },
+  {
+   "id": "brooklyn-museum",
+   "cls": "place",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.39,
+   "tokens": 1599,
+   "mb": 55
+  },
+  {
+   "id": "worldcup",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 10.56,
+   "tokens": 1306,
+   "mb": 65
+  },
+  {
+   "id": "nobel-chem",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.42,
+   "tokens": 1302,
+   "mb": 58
+  },
+  {
+   "id": "fedora-latest",
+   "cls": "release",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.45,
+   "tokens": 1933,
+   "mb": 67
+  },
+  {
+   "id": "kernel-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.62,
+   "tokens": 1667,
+   "mb": 69
+  },
+  {
+   "id": "pi5-price",
+   "cls": "product",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 3.76,
+   "tokens": 1306,
+   "mb": 63
+  },
+  {
+   "id": "gpu-power",
+   "cls": "hardware",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.5,
+   "tokens": 1629,
+   "mb": 72
+  },
+  {
+   "id": "costco",
+   "cls": "consumer",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 1.05,
+   "tokens": 1248,
+   "mb": 53
+  },
+  {
+   "id": "std-deduction",
+   "cls": "tax",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 3.47,
+   "tokens": 1819,
+   "mb": 55
+  },
+  {
+   "id": "min-wage",
+   "cls": "consumer",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.38,
+   "tokens": 1516,
+   "mb": 55
+  },
+  {
+   "id": "claude-hook",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.52,
+   "tokens": 1755,
+   "mb": 98
+  },
+  {
+   "id": "mcp-version",
+   "cls": "standard",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.51,
+   "tokens": 1968,
+   "mb": 87
+  },
+  {
+   "id": "stract",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.51,
+   "tokens": 134,
+   "mb": 53
+  },
+  {
+   "id": "smithay",
+   "cls": "release",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 1.27,
+   "tokens": 631,
+   "mb": 52
+  },
+  {
+   "id": "cc-latest",
+   "cls": "data",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.41,
+   "tokens": 1581,
+   "mb": 65
+  },
+  {
+   "id": "quake",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.35,
+   "tokens": 1336,
+   "mb": 52
+  },
+  {
+   "id": "colchis",
+   "cls": "general",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.79,
+   "tokens": 1258,
+   "mb": 53
+  },
+  {
+   "id": "wal-checkpoint",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 4.52,
+   "tokens": 1590,
+   "mb": 62
+  },
+  {
+   "id": "hnsw",
+   "cls": "paper",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.71,
+   "tokens": 1707,
+   "mb": 55
+  }
+ ]
+}

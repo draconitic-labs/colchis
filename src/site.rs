@@ -274,7 +274,9 @@ impl App {
             let top = rare.iter().copied().fold(0.01, f32::max);
             for (i, u) in all.into_iter().enumerate().filter(|(i, _)| rare[*i] > top * 0.6) {
                 let fit = link_score(s.q, &u, "");
-                found.push((u, String::new(), fit.max(0.35 * rare[i] / top + 0.6 * fit)));
+                // A sitemap covers the whole host. Pages beside the hub are likelier than another product's.
+                let near = if u.starts_with(&hub[..hub.rfind('/').map_or(hub.len(), |i| i + 1)]) { 1.0 } else { 0.6 };
+                found.push((u, String::new(), near * fit.max(0.35 * rare[i] / top + 0.6 * fit)));
             }
         }
         if found.is_empty()
