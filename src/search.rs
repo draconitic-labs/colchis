@@ -21,10 +21,12 @@ pub struct SearchOpts {
     pub seconds: u64,
     /// Only results dated on or after this day (yyyy-mm-dd). Undated results are kept and marked.
     pub since: Option<String>,
+    /// Run the JavaScript of official pages that are empty without it. Needs Chromium; slower.
+    pub render: bool,
 }
 impl Default for SearchOpts {
     fn default() -> Self {
-        SearchOpts { limit: 6, sites: vec![], classes: vec![], max_tokens: 2000, seconds: 15, since: None }
+        SearchOpts { limit: 6, sites: vec![], classes: vec![], max_tokens: 2000, seconds: 15, since: None, render: false }
     }
 }
 
@@ -238,9 +240,9 @@ impl App {
         }
     }
 
-    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, latest: bool, name: String, prior: f32, deadline: Instant) -> Job {
+    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, latest: bool, render: bool, name: String, prior: f32, deadline: Instant) -> Job {
         let app = self.clone();
-        Box::new(move || match app.seek(&hubs, &terms, latest, 5, deadline) {
+        Box::new(move || match app.seek(&hubs, &terms, latest, render, 5, deadline) {
             Ok(links) => {
                 let found = links.into_iter().map(|(url, title, s)| Found { url, title, via: vec![name.clone()], prior: prior * (0.3 + s), official: true, ..Default::default() }).collect();
                 vec![Out::Asked(name), Out::Found(found)]
@@ -255,7 +257,7 @@ impl App {
         let one = name.split(' ').next().unwrap_or("");
         let p = self.library.provider("wikidata")?;
         let op = p.op.iter().find(|o| o.id == "website")?;
-        let o = ReadOpts { max_age: 7 * 86_400, whole: false, deadline };
+        let o = ReadOpts { max_age: 7 * 86_400, whole: false, render: false, deadline };
         let squash = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
         let mut known: Option<String> = None;
         for n in if one == name { vec![name] } else { vec![name, one] } {
@@ -281,6 +283,7 @@ impl App {
         let begun = Instant::now();
         let question: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(600).collect();
         let end = begun + Duration::from_secs(o.seconds.clamp(3, 60));
+        let render = o.render;
         let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * 0.45);
         let mut q = text::terms(&question);
         // "Who makes X" is only answered by text that names a maker.
@@ -346,7 +349,7 @@ impl App {
             let sites = self.atlas.sites(&question);
             for s in sites.iter().take(4) {
                 let name = format!("site:{}", s.names[0].replace('\\', ""));
-                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), latest, name, 1.0, first));
+                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), latest, render, name, 1.0, first));
             }
             // A question that names a company or project: look on its own site.
             if sites.is_empty() && jobs_direct == 0 {
@@ -355,7 +358,7 @@ impl App {
                 for n in longest.into_iter().take(2) {
                     let (app, terms, n) = (self.clone(), q.clone(), n.clone());
                     jobs.push(Box::new(move || match app.website(&n, first) {
-                        Some(site) => app.seek_job(vec![site], terms, latest, format!("website of {n}"), 0.9, first)(),
+                        Some(site) => app.seek_job(vec![site], terms, latest, render, format!("website of {n}"), 0.9, first)(),
                         None => vec![],
                     }));
                 }
@@ -390,7 +393,7 @@ impl App {
             }));
         } else {
             for s in &o.sites {
-                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), latest, format!("site:{s}"), 1.0, first));
+                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), latest, render, format!("site:{s}"), 1.0, first));
             }
         }
 
@@ -465,12 +468,17 @@ impl App {
                 let (app, f, q) = (self.clone(), pool[i].clone(), q.clone());
                 let max_age = if fresh { 3600 } else { 7 * 86_400 };
                 jobs.push(Box::new(move || {
-                    match app.read(&f.url, &ReadOpts { max_age, whole: false, deadline: end }) {
+                    match app.read(&f.url, &ReadOpts { max_age, whole: false, render, deadline: end }) {
                         Ok(p) => {
                             let passages = text::best(&p.text, &p.title, &q, figure, 4);
-                            if p.note.as_ref().is_some_and(|n| n.contains("JavaScript")) && f.official && passages.is_empty() {
+                            if p.is_shell() && f.official && passages.is_empty() {
                                 let why = "The page builds its text with JavaScript, so it could not be searched.".to_string();
-                                return vec![Out::Miss(Miss { what: f.url.clone(), code: "needs_javascript".into(), why, advice: Some("Use read with render set to true.".into()) })];
+                                return vec![Out::Miss(Miss {
+                                    what: f.url.clone(),
+                                    code: "needs_javascript".into(),
+                                    why,
+                                    advice: Some("Search again with render set to true, or read it with render.".into()),
+                                })];
                             }
                             let next = if f.official {
                                 let mut l: Vec<_> = p

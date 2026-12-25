@@ -101,7 +101,7 @@ fn locale_or_binary(path: &str) -> bool {
 
 impl App {
     /// Rank the links on hub pages (and, if they do not fit, the sitemap) for a question.
-    pub fn seek(&self, hubs: &[String], q: &[String], latest: bool, keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
+    pub fn seek(&self, hubs: &[String], q: &[String], latest: bool, render: bool, keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
         let mut found: Vec<(String, String, f32)> = vec![];
         let mut failed = None;
         // Names in capitals with underscores are nearly always settings of this kind.
@@ -110,7 +110,7 @@ impl App {
             wide.extend(["environ", "variabl", "option", "configur"].map(String::from));
         }
         for hub in hubs {
-            let mut o = ReadOpts { max_age: 3 * 86_400, whole: false, deadline };
+            let mut o = ReadOpts { max_age: 3 * 86_400, whole: false, render, deadline };
             if hub.contains("latest") || hub.contains("news") {
                 o.max_age = 6 * 3600;
             }
@@ -215,7 +215,7 @@ impl App {
     /// Every address Colchis can find on a site, best match first when `filter` is given.
     pub fn map(&self, site: &str, filter: Option<&str>, limit: usize, deadline: Instant) -> Result<Vec<(String, String)>, Refusal> {
         let start = crate::read::tidy_url(site);
-        let page = self.read(&start, &ReadOpts { max_age: 86_400, whole: false, deadline })?;
+        let page = self.read(&start, &ReadOpts { max_age: 86_400, whole: false, render: false, deadline })?;
         let host = host_of(&page.url);
         let mut seen = HashSet::new();
         let mut all: Vec<(String, String)> = page.links.into_iter().filter(|(u, _)| host_of(u) == host).collect();
@@ -243,7 +243,7 @@ impl App {
             if pages.len() >= limit || Instant::now() >= deadline {
                 break;
             }
-            match self.read(&u, &ReadOpts { max_age: 86_400, whole: false, deadline }) {
+            match self.read(&u, &ReadOpts { max_age: 86_400, whole: false, render: false, deadline }) {
                 Ok(p) => {
                     if d < depth {
                         for (l, _) in &p.links {

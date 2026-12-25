@@ -27,6 +27,14 @@ pub fn words(s: &str) -> Vec<String> {
         w.clear();
     };
     for c in s.chars() {
+        // Typeset pages write 2027–28 and people ask for 2027-28.
+        let c = if matches!(c, '\u{2010}'..='\u{2013}' | '\u{2212}') {
+            '-'
+        } else if c == '’' {
+            '\''
+        } else {
+            c
+        };
         if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | '+' | '#') || (c == '\'' && !w.is_empty()) {
             w.extend(c.to_lowercase());
         } else if c == ',' && w.ends_with(|c: char| c.is_ascii_digit()) {
@@ -404,6 +412,10 @@ pub fn plain(md: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dashes_and_quotes_are_one_kind() {
+        assert_eq!(words("The 2027–28 form isn’t open"), words("The 2027-28 form isn't open"));
+    }
     #[test]
     fn words_keep_versions_and_numbers() {
         assert_eq!(words("xz 5.6.1, C++ and 1,000 pages. It's"), ["xz", "5.6.1", "c++", "and", "1,000", "pages", "it's"]);

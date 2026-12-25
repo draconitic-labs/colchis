@@ -11,11 +11,13 @@ pub struct ReadOpts {
     pub max_age: i64,
     /// Keep the whole page, navigation included.
     pub whole: bool,
+    /// If a page turns out to be an empty shell, run its JavaScript in Chromium.
+    pub render: bool,
     pub deadline: Instant,
 }
 impl ReadOpts {
     pub fn new(seconds: u64) -> Self {
-        ReadOpts { max_age: 86_400, whole: false, deadline: Instant::now() + Duration::from_secs(seconds) }
+        ReadOpts { max_age: 86_400, whole: false, render: false, deadline: Instant::now() + Duration::from_secs(seconds) }
     }
 }
 
@@ -57,6 +59,14 @@ fn text_links(text: &str, base: &url::Url) -> Vec<(String, String)> {
 
 impl App {
     pub fn read(&self, raw: &str, o: &ReadOpts) -> Result<Page, Refusal> {
+        let page = self.read_plain(raw, o)?;
+        if o.render && page.is_shell() {
+            return self.render(raw, o).or(Ok(page));
+        }
+        Ok(page)
+    }
+
+    fn read_plain(&self, raw: &str, o: &ReadOpts) -> Result<Page, Refusal> {
         let asked = tidy_url(raw);
         self.net.check(&asked)?;
         let store = &self.net.store;
@@ -103,7 +113,7 @@ impl App {
             let e = html::extract(&html::decode(&got.body, &got.ctype), &url, o.whole);
             let mut p = e.page;
             if e.needs_js {
-                p.note = Some("This page builds its text with JavaScript, so little of it is visible here.".into());
+                p.note = Some(crate::store::SHELL.into());
             }
             p
         } else if got.ctype.starts_with("text/") || ["json", "xml", "yaml", "javascript", "toml"].iter().any(|t| got.ctype.contains(t)) {
@@ -133,7 +143,7 @@ impl App {
     /// Read a page after running its scripts. The plain read comes first, so robots.txt and
     /// refusals count here too.
     pub fn render(&self, raw: &str, o: &ReadOpts) -> Result<Page, Refusal> {
-        let plain = self.read(raw, o)?;
+        let plain = self.read_plain(raw, o)?;
         let left = o.deadline.saturating_duration_since(Instant::now()).max(Duration::from_secs(5));
         let html = outside::rendered(&plain.url, self.net.name(), left).map_err(Refusal::Local)?;
         let url = Url::parse(&plain.url).map_err(|_| Refusal::BadUrl(plain.url.clone()))?;

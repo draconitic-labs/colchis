@@ -12,6 +12,14 @@ fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64
 }
 
+pub const SHELL: &str = "This page builds its text with JavaScript, so little of it is visible here.";
+impl Page {
+    /// True when the page is empty until a browser runs its scripts.
+    pub fn is_shell(&self) -> bool {
+        self.note.as_deref() == Some(SHELL)
+    }
+}
+
 /// A page as stored: already reduced to markdown.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Page {

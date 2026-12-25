@@ -4,7 +4,7 @@ use std::process::ExitCode;
 const HELP: &str = "\
 colchis: web search, page reading and typed data sources for agents
 
-  colchis search <question> [--sites HOST/PATH,...] [--limit N] [--tokens N] [--since DATE] [--class NAME]...
+  colchis search <question> [--sites HOST/PATH,...] [--limit N] [--tokens N] [--since DATE] [--class NAME]... [--render]
   colchis read <url>... [--find WORDS] [--tokens N] [--offset N] [--whole] [--fresh] [--render]
   colchis map <site> [words] [--limit N]
   colchis crawl <url> [--limit N] [--depth N] [--wide]
@@ -112,6 +112,7 @@ fn main() -> ExitCode {
             if let Some(s) = a.all("since").pop() {
                 set("since", s.into());
             }
+            set("render", a.has("render").into());
             "search"
         }
         "read" => {

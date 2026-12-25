@@ -33,7 +33,8 @@ fn tools() -> Value {
                 "classes": list("Add source types: paper, code, package, law, medicine, finance, company, statistics, place, news, security, ai, book, general."),
                 "limit": n("Most results to return. Default 6."),
                 "max_tokens": n("Rough output size. Default 2000."),
-                "since": s("Drop results dated before this day, yyyy-mm-dd.")
+                "since": s("Drop results dated before this day, yyyy-mm-dd."),
+                "render": b("Run JavaScript in the installed Chromium on official pages that are empty without it. Slower; use when a result says a page builds its text with JavaScript.")
             }),
             &["question"]
         ),
@@ -151,7 +152,8 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                 classes: strings(a, "classes"),
                 max_tokens: num(a, "max_tokens", d.max_tokens, 20_000),
                 since: str_of(a, "since"),
-                seconds: d.seconds,
+                seconds: if a["render"].as_bool() == Some(true) { 40 } else { d.seconds },
+                render: a["render"].as_bool() == Some(true),
             };
             let r = app.search(&question, &o);
             if as_json {

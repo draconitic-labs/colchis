@@ -192,6 +192,9 @@ fn relay(mut c: TcpStream) -> std::io::Result<()> {
 /// The page's HTML after its scripts have run.
 pub fn rendered(url: &str, agent: &str, limit: Duration) -> Result<String, String> {
     let browser = chromium().ok_or("Rendering needs Chromium or Chrome, and neither was found.")?;
+    // One browser at a time: it is by far the largest thing Colchis starts.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let gate = Gate::open().map_err(|e| e.to_string())?;
     let profile = std::env::temp_dir().join(format!("colchis-render-{}-{}", std::process::id(), gate.port));
     std::fs::create_dir(&profile).map_err(|e| e.to_string())?;
@@ -234,6 +237,9 @@ mod tests {
     #[test]
     fn the_gate_refuses_private_places_and_odd_ports() {
         let secret = TcpListener::bind("127.0.0.1:0").unwrap();
+        // One browser at a time: it is by far the largest thing Colchis starts.
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let gate = Gate::open().unwrap();
         let here = secret.local_addr().unwrap().port();
         for ask in [
