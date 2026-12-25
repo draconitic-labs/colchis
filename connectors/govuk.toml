@@ -1,0 +1,22 @@
+title = "GOV.UK"
+about = "Guidance, rates, law and statistics published by the UK government."
+home = "https://www.gov.uk"
+licence = "Open Government Licence v3.0"
+terms = "https://www.gov.uk/help/terms-conditions"
+rate_ms = 500
+primary = true
+
+[[op]]
+id = "search"
+about = "Search UK government pages."
+params.q = { about = "Words to look for." }
+url = "https://www.gov.uk/api/search.json?q={q}&count={limit}&fields=title,link,description,public_timestamp"
+items = "results"
+title = "{title}"
+link = "{link|on:https://www.gov.uk}"
+text = "{description}"
+date = "{public_timestamp}"
+ask = "few"
+classes = ["uk"]
+sample = { q = "minimum wage accommodation offset" }
+expect = "gov.uk"

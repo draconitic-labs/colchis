@@ -2,6 +2,7 @@
 # them, and what to try when a site refuses. Adding a site is one line here.
 
 [classes]
+uk = ["UK", "U\\.K\\.", "United Kingdom", "Britain", "British", "England", "Wales", "HMRC", "DVLA"]
 paper = ["papers?", "doi", "arxiv", "preprint", "journal", "study found", "studies", "published in", "et al\\.?", "theorem", "citation", "literature", "who first (?:reported|described|showed)", "researchers"]
 medicine = ["drug", "dose", "dosing", "trials?", "patients?", "clinical", "disease", "symptoms?", "treatment", "therapy", "vaccine", "hazard ratio", "efficacy", "side effects?", "cancer", "diabetes", "obesity", "semaglutide", "tirzepatide", "mg", "placebo", "randomi[sz]ed", "medication"]
 trial = ["clinicaltrials(?:\\.gov)?", "clinical trials?", "NCT\\d*", "trial"]

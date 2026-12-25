@@ -112,6 +112,7 @@ pub struct Net {
     pub store: Arc<Store>,
     name: String,
     allow_local: bool,
+    contact: bool,
 }
 
 /// Resolves names, then drops every address that is not on the public internet. The connection
@@ -189,7 +190,7 @@ impl Net {
             .build();
         let resolver = PublicOnly { inner: DefaultResolver::default(), allow_local };
         let agent = ureq::Agent::with_parts(config, DefaultConnector::new(), resolver);
-        Net { agent, store, name, allow_local }
+        Net { agent, store, name, allow_local, contact: contact.is_some() }
     }
     pub fn name(&self) -> &str {
         &self.name
@@ -264,11 +265,18 @@ impl Net {
             if let Some(s) = self.store.held(&host) {
                 return Err(Refusal::Limited(host, s));
             }
-            let gap = gate(&url)?;
+            let mut gap = gate(&url)?;
+            // Wikimedia allows a client without a contact address 10 requests a minute, across all
+            // its sites, and 200 with one. Stay under that instead of running into it.
+            let wiki = ["wikipedia.org", "wikidata.org", "wikimedia.org"].iter().any(|w| host.ends_with(w));
+            let (queue, burst) = if wiki && gap > 0 { ("wikimedia", 4) } else { (host.as_str(), 1) };
+            if wiki && gap > 0 {
+                gap = gap.max(if self.contact { 350 } else { 10_000 });
+            }
             if gap > 0 {
-                let wait = Duration::from_millis(self.store.slot(&host, gap) as u64);
+                let wait = Duration::from_millis(self.store.slot(queue, gap, burst) as u64);
                 if Instant::now() + wait >= req.deadline {
-                    self.store.unslot(&host, gap);
+                    self.store.unslot(queue, gap);
                     return Err(Refusal::Limited(host, wait.as_secs() as i64 + 1));
                 }
                 std::thread::sleep(wait);

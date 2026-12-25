@@ -329,6 +329,8 @@ impl App {
                             Some(n) => n.clone(),
                             None => continue,
                         },
+                        // Any of the words, best fit first. A long question asked whole matches nothing.
+                        "or" => keys.iter().take(12).cloned().collect::<Vec<_>>().join(" OR "),
                         "few" if keys.len() > 3 => few.clone(),
                         _ => keys.join(" "),
                     };

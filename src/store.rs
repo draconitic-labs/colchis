@@ -121,7 +121,8 @@ impl Store {
     }
 
     /// Reserve the next request slot for `host`. Returns how long to wait, in milliseconds.
-    pub fn slot(&self, host: &str, gap_ms: i64) -> i64 {
+    /// `burst` requests may go at once after a quiet spell; the average stays at one per gap.
+    pub fn slot(&self, host: &str, gap_ms: i64, burst: i64) -> i64 {
         let t = now_ms();
         let next: i64 = self
             .db()
@@ -132,7 +133,7 @@ impl Store {
                 |r| r.get(0),
             )
             .unwrap_or(t + gap_ms);
-        (next - gap_ms - t).max(0)
+        (next - gap_ms * burst - t).max(0)
     }
     /// Give back a slot that will not be used.
     pub fn unslot(&self, host: &str, gap_ms: i64) {
@@ -207,8 +208,11 @@ mod tests {
     #[test]
     fn slots_queue_up() {
         let s = Store::memory();
-        assert_eq!(s.slot("h", 1000), 0);
-        assert!(s.slot("h", 1000) > 900);
+        assert_eq!(s.slot("h", 1000, 1), 0);
+        assert!(s.slot("h", 1000, 1) > 900);
+        // Four at once, then one per gap.
+        assert_eq!([0; 4], [(); 4].map(|_| s.slot("w", 1000, 4)));
+        assert!(s.slot("w", 1000, 4) > 900);
         s.hold("h", 50);
         assert!(s.held("h").unwrap() > 40 && s.held("x").is_none());
     }

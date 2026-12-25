@@ -16,6 +16,7 @@ title = "{title}"
 link = "https://en.wikipedia.org/wiki/{title|underscore}"
 text = "{extract|max:2500}"
 date = "{touched}"
+ask = "or"
 classes = ["any"]
 weight = 0.9
 sample = { q = "golden fleece colchis" }

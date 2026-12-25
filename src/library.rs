@@ -471,6 +471,8 @@ pub fn fill(t: &str, item: &Value, vars: &BTreeMap<String, String>, in_url: bool
                 "unix" => v.parse::<i64>().map(|s| day(if s > 100_000_000_000 { s / 86_400_000 } else { s / 86400 })).unwrap_or_default(),
                 "need" if v.is_empty() => return String::new(),
                 "or" if v.is_empty() => arg.to_string(),
+                // A path or a whole address, against the site it came from.
+                "on" => url::Url::parse(arg).and_then(|b| b.join(&v)).map(String::from).unwrap_or_default(),
                 "pre" if !v.is_empty() => format!("{arg}{v}"),
                 _ => v,
             };
