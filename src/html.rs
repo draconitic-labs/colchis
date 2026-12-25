@@ -6,7 +6,7 @@ use url::Url;
 const MAX_DEPTH: usize = 180;
 const DROP: &[&str] = &["script", "style", "noscript", "svg", "template", "iframe", "button", "select", "input", "textarea", "canvas", "object", "embed", "dialog", "head", "video", "audio", "link", "meta"];
 const CHROME: &[&str] = &["nav", "footer", "aside"];
-const NOISE: &[&str] = &["cookie", "consent", "breadcrumb", "sidebar", "share", "social", "newsletter", "advert", "promo", "related-posts", "references", "reference", "citation-list", "catlinks", "mw-jump-link", "hatnote", "authority-control", "comments", "navbox", "skip-link", "mw-editsection", "reflist", "toc", "headerlink", "pagination", "site-header", "site-footer", "menu", "navigation", "metadata", "noprint", "visually-hidden", "sr-only"];
+const NOISE: &[&str] = &["cookie", "consent", "breadcrumb", "sidebar", "share", "social", "newsletter", "advert", "promo", "related-posts", "references", "citation-list", "catlinks", "mw-jump-link", "hatnote", "authority-control", "comments", "navbox", "skip-link", "mw-editsection", "reflist", "toc", "headerlink", "pilcrow", "pagination", "site-header", "site-footer", "menu", "navigation", "metadata", "noprint", "visually-hidden", "sr-only"];
 
 fn sel(s: &str) -> Selector {
     Selector::parse(s).expect("built-in selector")
@@ -20,6 +20,25 @@ pub fn decode(body: &[u8], ctype: &str) -> String {
     });
     let enc = label.and_then(|l| encoding_rs::Encoding::for_label(l.split(';').next().unwrap_or("").as_bytes())).unwrap_or(encoding_rs::UTF_8);
     enc.decode(body).0.into_owned()
+}
+
+/// Cut a page where its tags nest beyond anything a person would write. The parser's work grows
+/// with the square of that depth, so a small hostile page could otherwise hold it for minutes.
+fn sane(html: &str) -> &str {
+    const NEST: &[&str] = &["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u", "div", "span", "table", "svg", "math", "button"];
+    let mut depth = 0i32;
+    for (i, _) in html.match_indices('<') {
+        let rest = &html.as_bytes()[i + 1..];
+        let close = rest.first() == Some(&b'/');
+        let name: Vec<u8> = rest[close as usize..].iter().take(7).take_while(|c| c.is_ascii_alphanumeric()).map(u8::to_ascii_lowercase).collect();
+        if NEST.iter().any(|n| n.as_bytes() == name) {
+            depth = (depth + if close { -1 } else { 1 }).max(0);
+            if depth > 1500 {
+                return &html[..i];
+            }
+        }
+    }
+    html
 }
 
 fn hidden(e: &ElementRef) -> bool {
@@ -360,7 +379,7 @@ pub struct Extracted {
 }
 
 pub fn extract(raw: &str, url: &Url, whole: bool) -> Extracted {
-    let doc = Html::parse_document(raw);
+    let doc = Html::parse_document(sane(raw));
     let base = doc.select(&sel("base[href]")).next().and_then(|b| url.join(b.value().attr("href")?).ok()).unwrap_or_else(|| url.clone());
     let root = if whole { doc.select(&sel("body")).next().unwrap_or(doc.root_element()) } else { main_node(&doc) };
     let mut w = Writer { out: String::new(), base: &base, list: vec![], pre: false, quiet_links: false };
@@ -419,7 +438,7 @@ fn tidy(s: &str) -> String {
 
 /// Pull named fields out of a page with CSS selectors: "h1", "a@href", or "li*" for a list.
 pub fn pick(raw: &str, url: &Url, rules: &[(String, String)]) -> Result<serde_json::Value, String> {
-    let doc = Html::parse_document(raw);
+    let doc = Html::parse_document(sane(raw));
     let mut out = serde_json::Map::new();
     for (name, rule) in rules {
         let (rule, many) = rule.strip_suffix('*').map_or((rule.as_str(), false), |r| (r.trim_end(), true));

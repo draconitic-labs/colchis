@@ -305,7 +305,7 @@
    "answer": "4\\.0",
    "source": "bls\\.gov|fred\\.stlouisfed\\.org",
    "gold": "https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000",
-   "gold_ok": true
+   "gold_ok": false
   },
   {
    "id": "cpi-series",

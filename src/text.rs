@@ -233,13 +233,23 @@ fn sentences(s: &str) -> Vec<&str> {
     out
 }
 
+/// "At least 500" answers a question about a minimum.
+fn spell_limits(mut s: String) -> String {
+    for (said, meant) in [("at least", " minimum"), ("no less than", " minimum"), ("at most", " maximum"), ("up to", " maximum"), ("no more than", " maximum")] {
+        if s.contains(said) {
+            s.push_str(meant);
+        }
+    }
+    s
+}
+
 /// The best passages of one page for a question, best first.
 ///
 /// `figure` says the question asks for a number, so passages that hold one come first.
 pub fn best(md: &str, title: &str, query: &[String], figure: bool, keep: usize) -> Vec<Passage> {
     let mut all = split(md, 700);
     all.truncate(4000);
-    let texts: Vec<String> = all.iter().map(|p| plain(&format!("{} {} {}", p.heading, p.heading, p.text))).collect();
+    let texts: Vec<String> = all.iter().map(|p| spell_limits(plain(&format!("{} {} {}", p.heading, p.heading, p.text)))).collect();
     let scores = bm25(query, &texts);
     let in_title = terms(title);
     // Words already in the page title say little about which passage answers the question.
@@ -263,9 +273,17 @@ pub fn wants_figure(question: &str) -> bool {
     let q = format!(" {} ", question.to_lowercase());
     [" how many ", " how much ", " how long ", " how old ", " how fast ", " how large ", " how big ", " when ", " what year ", " size ", " price ", " cost ", " rate ", " ratio ", " population ", " percentage ", " percent ", " number of ", " limit ", " minimum ", " maximum ", " dose ", " value ", " default ", " version ", " total ", " deadline ", " date "].iter().any(|w| q.replace('?', " ").contains(w))
 }
-/// A digit, other than the number of a list item or heading.
+/// A number that measures something: not the number of a list item, section or standard.
 fn has_figure(text: &str) -> bool {
-    text.lines().any(|l| l.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | '#' | ' ')).bytes().any(|b| b.is_ascii_digit()))
+    text.lines().any(|l| {
+        let mut before = "";
+        l.split_whitespace().enumerate().any(|(i, w)| {
+            let core = w.trim_start_matches(['$', '€', '£', '(', '~', '*', '`', '<', '>', '=']);
+            let label = matches!(before.to_ascii_lowercase().trim_end_matches('.'), "section" | "chapter" | "figure" | "table" | "http" | "rfc" | "step" | "page" | "appendix");
+            before = w;
+            core.starts_with(|c: char| c.is_ascii_digit()) && !label && !(i == 0 && core.ends_with('.')) && !(i == 1 && l.starts_with('#'))
+        })
+    })
 }
 
 /// Trim a passage to `max` characters around the densest run of query words.

@@ -278,7 +278,9 @@ impl App {
                     }
                     let retry = (op.ask.is_empty() || op.ask == "terms") && keys.len() > 3;
                     let mut few = keys.clone();
-                    few.sort_by(|a, b| text::weight(b).total_cmp(&text::weight(a)));
+                    // Names carry the most, then long words.
+                    let named = |w: &str| names.iter().any(|n| text::words(n).iter().any(|x| x == w));
+                    few.sort_by_key(|w| std::cmp::Reverse(((text::weight(w) + if named(w) { 1.0 } else { 0.0 }) * 100.0) as i32));
                     few.truncate(3);
                     let few = keys.iter().filter(|k| few.contains(k)).cloned().collect::<Vec<_>>().join(" ");
                     let (app, p, op, q) = (self.clone(), p.clone(), op.clone(), q.clone());
@@ -517,7 +519,8 @@ impl App {
             }
         }
         // Say no more about failures than helps: the ones that hit likely sources.
-        report.misses.retain(|m| m.code != "not_found");
+        let good = report.coverage > 0.6;
+        report.misses.retain(|m| m.code != "not_found" && !(good && m.code == "rate_limited"));
         report.misses.sort_by_key(|m| m.code != "robots_disallow" && m.code != "site_refused");
         report.misses.truncate(3);
     }

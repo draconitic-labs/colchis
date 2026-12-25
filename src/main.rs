@@ -56,11 +56,11 @@ fn main() -> ExitCode {
     let cmd = raw.next().unwrap_or_default();
     let a = Args::parse(raw);
     if matches!(cmd.as_str(), "" | "help" | "--help" | "-h") {
-        println!("{HELP}");
+        say(&format!("{HELP}"));
         return ExitCode::SUCCESS;
     }
     if matches!(cmd.as_str(), "--version" | "-V" | "version") {
-        println!("colchis {}", env!("CARGO_PKG_VERSION"));
+        say(&format!("colchis {}", env!("CARGO_PKG_VERSION")));
         return ExitCode::SUCCESS;
     }
     let app = match App::new(Settings::from_env()) {
@@ -140,7 +140,7 @@ fn main() -> ExitCode {
             "get"
         }
         "doctor" => {
-            println!("{}", mcp::doctor(&app));
+            say(&format!("{}", mcp::doctor(&app)));
             return ExitCode::SUCCESS;
         }
         "check" => {
@@ -151,7 +151,7 @@ fn main() -> ExitCode {
                 app.net.store.clear();
             }
             let (p, r, b) = app.net.store.stats();
-            println!("{p} pages, {r} API answers, {:.1} MB in {}", b as f64 / 1e6, app.settings.data.display());
+            say(&format!("{p} pages, {r} API answers, {:.1} MB in {}", b as f64 / 1e6, app.settings.data.display()));
             return ExitCode::SUCCESS;
         }
         "__read_bench" => {
@@ -167,7 +167,7 @@ fn main() -> ExitCode {
     };
     match mcp::call(&app, tool, &args.into(), a.has("json")) {
         Ok(t) => {
-            println!("{t}");
+            say(&format!("{t}"));
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e),
@@ -177,4 +177,12 @@ fn main() -> ExitCode {
 fn fail(e: &str) -> ExitCode {
     eprintln!("colchis: {e}");
     ExitCode::FAILURE
+}
+
+/// Print, and stop quietly when the reader (such as `head`) has seen enough.
+fn say(text: &str) {
+    use std::io::Write;
+    if writeln!(std::io::stdout().lock(), "{text}").is_err() {
+        std::process::exit(0);
+    }
 }
