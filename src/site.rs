@@ -426,6 +426,7 @@ mod tests {
     #[test]
     fn atlas_is_valid() {
         let a = Atlas::load();
+        assert!(a.sites("Who makes it?").is_empty() && !a.sites("WHO salt guideline").is_empty());
         assert!(!a.sites("How do I tune PostgreSQL autovacuum?").is_empty());
         assert!(a.classes("latest version of the tokio crate").contains(&"package".to_string()));
         assert!(a.advice("old.reddit.com").is_some());

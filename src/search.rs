@@ -311,11 +311,15 @@ impl App {
     pub fn search(self: &Arc<Self>, question: &str, o: &SearchOpts) -> Report {
         let begun = Instant::now();
         let question: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(600).collect();
-        let end = begun + Duration::from_secs(o.seconds.clamp(3, 60));
+        // A named site that asks for a pause between requests gets it, so the search takes longer.
+        let pause = |s: &String| url::Url::parse(&tidy_url(s)).ok().and_then(|u| self.net.robots(&u, begun + Duration::from_secs(6)).ok()?.delay).unwrap_or(0.0).min(30.0);
+        let slow = o.sites.iter().map(|s| (pause(s), s)).max_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 > 1.0);
+        let seconds = o.seconds.clamp(3, 60).max(slow.map_or(0, |x| (15.0 + 4.0 * x.0).min(45.0) as u64));
+        let end = begun + Duration::from_secs(seconds);
         let render = o.render;
         let named = !o.sites.is_empty();
         // Finding the page is most of the work inside a named site.
-        let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * if named { 0.6 } else { 0.45 });
+        let first = begun + Duration::from_secs_f32(seconds as f32 * if named { 0.6 } else { 0.45 });
         let mut q = text::terms(&question);
         // "Who makes X" is only answered by text that names a maker.
         let low = question.to_lowercase();
@@ -534,7 +538,7 @@ impl App {
                     match app.read(&f.url, &ReadOpts { max_age, whole: false, render, deadline: end }) {
                         Ok(p) => {
                             let passages = text::best(&p.text, &p.title, &q, figure, 4);
-                            if p.is_shell() && f.official && passages.is_empty() {
+                            if p.is_shell() && f.official && text::coverage(&q, &p.text) < 0.4 {
                                 let why = "The page builds its text with JavaScript, so it could not be searched.".to_string();
                                 return vec![Out::Miss(Miss {
                                     what: f.url.clone(),
@@ -573,7 +577,7 @@ impl App {
                     }
                 }));
             }
-            let stop = if round == 0 { now + (end - now).mul_f32(0.6) } else { end };
+            let stop = if round == 0 && slow.is_none() { now + (end - now).mul_f32(0.6) } else { end };
             let (outs, n) = gather(jobs, stop);
             late += n;
             let mut fresh_links = vec![];
@@ -610,15 +614,16 @@ impl App {
             shut.truncate(3);
             report.misses.extend(shut);
         }
-        if report.hits.is_empty() {
-            report.misses.push(self.why_nothing(&report, late, o));
+        // A refusal or an empty shell already explains it.
+        if report.hits.is_empty() && (report.misses.is_empty() || !report.considered.is_empty()) {
+            report.misses.push(self.why_nothing(&report, late, seconds, slow));
         }
         report.millis = begun.elapsed().as_millis();
         report
     }
 
     /// Finding nothing always comes with the reason.
-    fn why_nothing(&self, r: &Report, late: usize, o: &SearchOpts) -> Miss {
+    fn why_nothing(&self, r: &Report, late: usize, seconds: u64, slow: Option<(f32, &String)>) -> Miss {
         let mut why = match r.considered.first() {
             Some(best) => {
                 let near = best.split(' ').next_back().unwrap_or("");
@@ -629,7 +634,10 @@ impl App {
             None => format!("Asked {} and got no page whose title, address or link fits the question.", r.asked.join(", ")),
         };
         if late > 0 {
-            why += &format!(" {late} lookups did not finish within {} s.", o.seconds.clamp(3, 60));
+            why += &format!(" {late} {} not finish within {seconds} s.", if late == 1 { "lookup did" } else { "lookups did" });
+        }
+        if let Some((pause, site)) = slow {
+            why += &format!(" {site} asks for {pause:.0} s between requests, so few of its pages were read.");
         }
         let advice = if late > 0 { "Ask again: what arrived late is now cached." } else { "Try the words the publisher would use, or map the site and read the page." };
         Miss { what: "this search".into(), code: if late > 0 { "timeout" } else { "no_match" }.into(), why, advice: Some(advice.into()) }
@@ -784,6 +792,8 @@ impl App {
         report.missing = q.iter().filter(|t| !idle.contains(t) && text::coverage(std::slice::from_ref(t), &said) == 0.0).cloned().collect();
         // Say no more about failures than helps: the ones that hit likely sources.
         let good = report.coverage > 0.6;
+        let mut shells = HashSet::new();
+        report.misses.retain(|m| m.code != "needs_javascript" || shells.insert(host_of(&m.what)));
         report.misses.retain(|m| m.code != "not_found" && !(good && m.code == "rate_limited"));
         // Data sources first, then sites that said no, then passing faults.
         report.misses.sort_by_key(|m| {
