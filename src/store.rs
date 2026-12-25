@@ -53,7 +53,9 @@ CREATE TRIGGER IF NOT EXISTS pu AFTER UPDATE OF title,text ON pages BEGIN
   INSERT INTO fts(rowid,title,text) VALUES(new.id,new.title,new.text); END;
 CREATE TABLE IF NOT EXISTS raw(key TEXT PRIMARY KEY, body BLOB, fetched INT, expires INT);
 CREATE TABLE IF NOT EXISTS hosts(host TEXT PRIMARY KEY, next_ms INT, hold INT DEFAULT 0);
-PRAGMA user_version=1;";
+";
+/// Raise this when page extraction changes: pages kept by an older version are read again.
+const EXTRACTOR: i64 = 2;
 
 impl Store {
     pub fn open(path: &Path, max_mb: u64) -> rusqlite::Result<Store> {
@@ -68,6 +70,9 @@ impl Store {
     fn init(db: Connection, max_mb: u64) -> rusqlite::Result<Store> {
         db.busy_timeout(std::time::Duration::from_secs(10))?;
         db.execute_batch(SCHEMA)?;
+        if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? != EXTRACTOR {
+            db.execute_batch(&format!("UPDATE pages SET etag=NULL, modified=NULL, fetched=0; PRAGMA user_version={EXTRACTOR};"))?;
+        }
         Ok(Store { db: Mutex::new(db), max_bytes: max_mb as i64 * 1_000_000 })
     }
     fn db(&self) -> MutexGuard<'_, Connection> {

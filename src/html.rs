@@ -37,7 +37,6 @@ const NOISE: &[&str] = &[
     "site-footer",
     "menu",
     "navigation",
-    "metadata",
     "noprint",
     "visually-hidden",
     "sr-only",
@@ -87,7 +86,8 @@ fn hidden(e: &ElementRef) -> bool {
     })
 }
 
-fn noisy(e: &ElementRef, root: bool) -> bool {
+/// `loose` ignores class names, for pages whose names mislead.
+fn noisy(e: &ElementRef, root: bool, loose: bool) -> bool {
     let v = e.value();
     let name = v.name();
     if DROP.contains(&name) || hidden(e) {
@@ -99,12 +99,19 @@ fn noisy(e: &ElementRef, root: bool) -> bool {
     if CHROME.contains(&name) || matches!(v.attr("role"), Some("navigation" | "banner" | "contentinfo" | "search" | "complementary")) {
         return true;
     }
-    if matches!(name, "body" | "main" | "article" | "html" | "h1" | "h2" | "h3" | "table" | "pre" | "code") {
+    if loose || matches!(name, "body" | "main" | "article" | "html" | "h1" | "h2" | "h3" | "table" | "pre" | "code") {
         return false;
     }
     let test = |s: &str| {
         s.split_ascii_whitespace().any(|c| {
             let c = c.to_ascii_lowercase();
+            if c == "metadata" {
+                return true;
+            }
+            // "no-sidebar" says there is none.
+            if ["no-", "has-", "with-", "without-", "not-"].iter().any(|p| c.starts_with(p)) {
+                return false;
+            }
             NOISE.iter().any(|n| c == *n || c.strip_prefix(n).is_some_and(|r| r.starts_with(['-', '_'])) || c.strip_suffix(n).is_some_and(|r| r.ends_with(['-', '_'])))
         })
     };
@@ -112,11 +119,11 @@ fn noisy(e: &ElementRef, root: bool) -> bool {
 }
 
 /// Visible text length and how much of it sits inside links.
-fn measure(e: ElementRef) -> (usize, usize) {
+fn measure(e: ElementRef, loose: bool) -> (usize, usize) {
     let (mut all, mut linked) = (0, 0);
     let mut stack = vec![(e, false, 0usize)];
     while let Some((e, in_link, depth)) = stack.pop() {
-        if noisy(&e, depth == 0) || depth > MAX_DEPTH {
+        if noisy(&e, depth == 0, loose) || depth > MAX_DEPTH {
             continue;
         }
         let in_link = in_link || e.value().name() == "a";
@@ -135,13 +142,13 @@ fn measure(e: ElementRef) -> (usize, usize) {
     (all, linked)
 }
 
-fn main_node(doc: &Html) -> ElementRef<'_> {
+fn main_node(doc: &Html, loose: bool) -> ElementRef<'_> {
     let body = doc.select(&sel("body")).next().unwrap_or(doc.root_element());
-    let (total, _) = measure(body);
+    let (total, _) = measure(body, loose);
     let mut best: Option<(f32, ElementRef)> = None;
     for s in ["#mw-content-text", "article", "main", "[role=main]", "[itemprop=articleBody]", ".markdown-body", "#content", "#main-content", ".content", "#main"] {
         for e in doc.select(&sel(s)).take(12) {
-            let (all, linked) = measure(e);
+            let (all, linked) = measure(e, loose);
             let score = (all - linked) as f32 + linked as f32 * 0.2;
             if all > 250 && score > total as f32 * 0.25 && best.as_ref().is_none_or(|(b, _)| score > *b * 1.15) {
                 best = Some((score, e));
@@ -161,6 +168,7 @@ struct Writer<'a> {
     list: Vec<Option<usize>>,
     pre: bool,
     quiet_links: bool,
+    loose: bool,
 }
 
 impl Writer<'_> {
@@ -215,7 +223,7 @@ impl Writer<'_> {
         std::mem::replace(&mut self.out, keep)
     }
     fn node(&mut self, e: ElementRef, depth: usize) {
-        if depth > MAX_DEPTH || noisy(&e, depth == 0) {
+        if depth > MAX_DEPTH || noisy(&e, depth == 0, self.loose) {
             return;
         }
         let v = e.value();
@@ -421,8 +429,15 @@ pub struct Extracted {
 pub fn extract(raw: &str, url: &Url, whole: bool) -> Extracted {
     let doc = Html::parse_document(sane(raw));
     let base = doc.select(&sel("base[href]")).next().and_then(|b| url.join(b.value().attr("href")?).ok()).unwrap_or_else(|| url.clone());
-    let root = if whole { doc.select(&sel("body")).next().unwrap_or(doc.root_element()) } else { main_node(&doc) };
-    let mut w = Writer { out: String::new(), base: &base, list: vec![], pre: false, quiet_links: false };
+    let body = doc.select(&sel("body")).next().unwrap_or(doc.root_element());
+    // Class names are a hint. When they would hide most of a page's prose, they are wrong.
+    let prose = |loose| {
+        let (all, linked) = measure(body, loose);
+        all - linked
+    };
+    let loose = prose(true) > 1500 && prose(false) * 3 < prose(true);
+    let root = if whole { body } else { main_node(&doc, loose) };
+    let mut w = Writer { out: String::new(), base: &base, list: vec![], pre: false, quiet_links: false, loose };
     w.node(root, 0);
     let text = tidy(&w.out);
     let clean = |s: String| s.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !invisible(*c)).take(300).collect::<String>();
@@ -518,6 +533,15 @@ mod tests {
     fn deep_nesting_does_not_crash() {
         let h = format!("{}deep", "<div>".repeat(20_000));
         md(&h);
+    }
+    #[test]
+    fn misleading_class_names_do_not_hide_the_page() {
+        let words = "The delegates signed the parchment in the order of their states. ".repeat(40);
+        for wrap in ["<div class=no-sidebar>", "<div class=promo-wrap>"] {
+            let raw = format!("<body><p>A short opening paragraph that stands alone.</p>{wrap}<p>{words}</p></div></body>");
+            let t = extract(&raw, &Url::parse("https://e.com/").unwrap(), false).page.text;
+            assert!(t.contains("signed the parchment"), "{wrap}: {t}");
+        }
     }
     #[test]
     fn dates_and_js_shells() {
