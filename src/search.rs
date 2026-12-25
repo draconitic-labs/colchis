@@ -259,17 +259,18 @@ impl App {
         let op = p.op.iter().find(|o| o.id == "website")?;
         let o = ReadOpts { max_age: 7 * 86_400, whole: false, render: false, deadline };
         let squash = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
-        let mut known: Option<String> = None;
-        for n in if one == name { vec![name] } else { vec![name, one] } {
-            let Ok(a) = self.library.call(&self.net, p, op, &BTreeMap::from([("q".to_string(), n.to_string())]), 5, deadline) else { continue };
-            let same = |r: &library::Record| r.fields.get("matched").and_then(|m| m.as_str()).is_some_and(|m| m.eq_ignore_ascii_case(n));
-            let live = |r: &&library::Record| r.url.starts_with("http") && same(r) && r.fields.get("rank").and_then(|v| v.as_str()) != Some("deprecated");
-            let best = a.records.iter().filter(live).max_by_key(|r| r.fields.get("rank").and_then(|v| v.as_str()) == Some("preferred"));
-            if let Some(r) = best {
-                known = Some(r.url.clone());
-                break;
-            }
+        let a = self.library.call(&self.net, p, op, &BTreeMap::from([("q".to_string(), name.to_string())]), 5, deadline).ok();
+        let records = a.map(|a| a.records).unwrap_or_default();
+        // A country's website is its tourist board, which answers nothing about the country.
+        let place = |r: &library::Record| {
+            ["country", "continent", "planet", "island", "region", "territory", "nation", "sovereign state", "u.s. state", "state of the"].iter().any(|w| r.title.to_lowercase().contains(w))
+        };
+        if records.iter().any(place) {
+            return None;
         }
+        let same = |r: &library::Record| r.fields.get("matched").and_then(|m| m.as_str()).is_some_and(|m| m.eq_ignore_ascii_case(name));
+        let live = |r: &&library::Record| r.url.starts_with("http") && same(r) && r.fields.get("rank").and_then(|v| v.as_str()) != Some("deprecated");
+        let known = records.iter().filter(live).max_by_key(|r| r.fields.get("rank").and_then(|v| v.as_str()) == Some("preferred")).map(|r| r.url.clone());
         // An address that carries the name needs no second opinion. Wikidata can be wrong or stale.
         let bare = squash(name);
         let host = |u: &str| url::Url::parse(u).ok().and_then(|u| u.host_str().map(squash)).unwrap_or_default();
@@ -358,7 +359,7 @@ impl App {
             if sites.is_empty() && jobs_direct == 0 {
                 let mut longest: Vec<&String> = names.iter().filter(|n| n.len() > 2).collect();
                 longest.sort_by_key(|n| std::cmp::Reverse(n.len()));
-                for n in longest.into_iter().take(2) {
+                for n in longest.into_iter().take(1) {
                     let (app, terms, n) = (self.clone(), q.clone(), n.clone());
                     jobs.push(Box::new(move || match app.website(&n, first) {
                         Some(site) => app.seek_job(vec![site], terms, latest, render, format!("website of {n}"), 0.9, first)(),
@@ -585,7 +586,7 @@ impl App {
             let body = f.passages.iter().map(|p| format!(" {} {}", p.heading, p.text)).collect::<String>();
             let in_head = tokens.iter().any(|t| text::coverage(t, &head) > 0.6);
             let in_body = tokens.iter().any(|t| text::coverage(t, &format!("{head} {body}")) > 0.6);
-            in_head || (in_body && (f.official || cover > 0.7))
+            in_head || (in_body && (f.official || cover >= 0.45))
         };
         // Words count only when one passage holds them together; a long page mentions everything.
         let cover: Vec<f32> = pool.iter().map(|f| f.passages.iter().map(|p| text::coverage(q, &format!("{} {} {}", f.title, p.heading, p.text))).fold(0.0, f32::max)).collect();
@@ -630,7 +631,7 @@ impl App {
         order.sort_by(|a, b| hits[*b].score.total_cmp(&hits[*a].score));
         report.coverage = order.first().map_or(0.0, |i| if pool[*i].triggered { cover[*i].max(0.6) } else { cover[*i] });
         // Leave out what merely shares a word. An empty answer is more useful than a wrong page.
-        let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.6).max(0.5);
+        let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.6).max(0.45);
         report.considered = order.iter().take(25).map(|i| format!("{:.2} {} {}", cover[*i], if on_subject(&pool[*i], cover[*i]) { "on" } else { "off" }, pool[*i].url)).collect();
         order.retain(|i| pool[*i].triggered || (cover[*i] >= (if pool[*i].official { 0.4 } else { floor }) && on_subject(&pool[*i], cover[*i])));
         // Fill the token budget from the top, skipping passages already shown.

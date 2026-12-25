@@ -337,7 +337,13 @@ impl Library {
             }
         }
         let req = Req { body, headers, max_bytes: 20_000_000, ..Req::api(&full, p.rate_ms, deadline) };
-        let r = net.fetch(&req).map_err(|e| match e {
+        let mut r = net.fetch(&req);
+        // Some services answer "busy, try again" as a normal page. One polite second try, no more.
+        if r.as_ref().is_ok_and(|r| r.body.len() < 2000 && String::from_utf8_lossy(&r.body).contains("too-busy")) {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            r = net.fetch(&req);
+        }
+        let r = r.map_err(|e| match e {
             // The address may hold a key, so the message names the clean one.
             Refusal::Missing(c, _) => Refusal::Missing(c, url.to_string()),
             e => e,

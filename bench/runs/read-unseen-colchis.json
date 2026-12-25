@@ -1,0 +1,176 @@
+{
+ "summary": {
+  "name": "unseen-colchis",
+  "date": "2026-12-25",
+  "n": 27,
+  "answer": 24,
+  "read": 27,
+  "median_s": 0.92,
+  "median_tokens": 3056,
+  "total_tokens": 160249
+ },
+ "rows": [
+  {
+   "id": "pg19-reorganize-command",
+   "answer": true,
+   "secs": 1.48,
+   "tokens": 18713
+  },
+  {
+   "id": "sqlite-attach-ceiling",
+   "answer": true,
+   "secs": 0.95,
+   "tokens": 4384
+  },
+  {
+   "id": "node-tla-error-locations",
+   "answer": false,
+   "secs": 1.2,
+   "tokens": 27221
+  },
+  {
+   "id": "nginx-header-buffers",
+   "answer": true,
+   "secs": 0.89,
+   "tokens": 19432
+  },
+  {
+   "id": "lambda-streamed-size",
+   "answer": true,
+   "secs": 0.87,
+   "tokens": 1399
+  },
+  {
+   "id": "django-python-315",
+   "answer": true,
+   "secs": 0.76,
+   "tokens": 1175
+  },
+  {
+   "id": "surface-code-rare-errors",
+   "answer": true,
+   "secs": 0.67,
+   "tokens": 3634
+  },
+  {
+   "id": "dampe-catalog-sources",
+   "answer": true,
+   "secs": 15.14,
+   "tokens": 3520
+  },
+  {
+   "id": "lung-screening-smoking-history",
+   "answer": true,
+   "secs": 1.04,
+   "tokens": 17110
+  },
+  {
+   "id": "tb-deaths-2025",
+   "answer": true,
+   "secs": 0.79,
+   "tokens": 2818
+  },
+  {
+   "id": "video-privacy-opinion-author",
+   "answer": true,
+   "secs": 1.12,
+   "tokens": 10785
+  },
+  {
+   "id": "england-landlord-sale-notice",
+   "answer": true,
+   "secs": 1.36,
+   "tokens": 17883
+  },
+  {
+   "id": "australia-under16-fine",
+   "answer": true,
+   "secs": 0.82,
+   "tokens": 866
+  },
+  {
+   "id": "i-bond-fixed-rate",
+   "answer": false,
+   "secs": 0.57,
+   "tokens": 96
+  },
+  {
+   "id": "us-homeownership-q3-2026",
+   "answer": true,
+   "secs": 0.92,
+   "tokens": 1017
+  },
+  {
+   "id": "uk-accommodation-offset-2027",
+   "answer": true,
+   "secs": 1.13,
+   "tokens": 609
+  },
+  {
+   "id": "fed-december-2026",
+   "answer": true,
+   "secs": 0.61,
+   "tokens": 393
+  },
+  {
+   "id": "nobel-physics-2026",
+   "answer": true,
+   "secs": 0.63,
+   "tokens": 416
+  },
+  {
+   "id": "swift-reentry-location",
+   "answer": true,
+   "secs": 1.19,
+   "tokens": 483
+  },
+  {
+   "id": "booker-2026-winner",
+   "answer": true,
+   "secs": 0.92,
+   "tokens": 8056
+  },
+  {
+   "id": "iphone-18-pro-weight",
+   "answer": true,
+   "secs": 0.7,
+   "tokens": 4762
+  },
+  {
+   "id": "switch-2-battery",
+   "answer": true,
+   "secs": 0.93,
+   "tokens": 1688
+  },
+  {
+   "id": "keychron-q1-max-weight",
+   "answer": true,
+   "secs": 2.77,
+   "tokens": 4957
+  },
+  {
+   "id": "declaration-no-room-signer",
+   "answer": false,
+   "secs": 0.9,
+   "tokens": 198
+  },
+  {
+   "id": "wright-longest-first-day",
+   "answer": true,
+   "secs": 0.68,
+   "tokens": 1473
+  },
+  {
+   "id": "cologne-cathedral-steps",
+   "answer": true,
+   "secs": 1.5,
+   "tokens": 3056
+  },
+  {
+   "id": "beech-forests-countries",
+   "answer": true,
+   "secs": 0.77,
+   "tokens": 4105
+  }
+ ]
+}

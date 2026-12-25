@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Read every gold page with one tool: does the clean text still hold the answer, and how long is it?
 
-  read.py NAME -- command ... {u}
+  read.py NAME [--file SET.tsv] -- command ... {u}
 
 Pages behind a machine-readable address (JSON, XML, API) are left out, since any tool can copy those."""
 import json,re,subprocess,sys,time,pathlib,statistics as st,os,tempfile,shutil
 D=pathlib.Path(__file__).parent; cut=sys.argv.index("--"); name=sys.argv[1]; cmd=sys.argv[cut+1:]
 G=[q for q in json.load(open(D/"gold.json"))["questions"] if not re.search(r"api|json|\.xml|\.txt|efts|raw\.|\.md$|geojson",q["gold"])]
+if "--file" in sys.argv[:cut]:
+    keys=("id","cls","q","answer","source","gold")
+    G=[dict(zip(keys,l.rstrip("\n").split("\t"))) for l in open(sys.argv[sys.argv.index("--file")+1]) if l.strip() and l[0]!="#"]
+    G=[q for q in G if "webservices" not in q["gold"]]
 env=dict(os.environ); tmp=tempfile.mkdtemp(prefix="colchis-bench-",dir=os.path.expanduser("~/.cache")); env["COLCHIS_DATA"]=tmp
 rows=[]
 for q in G:
