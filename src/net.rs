@@ -176,11 +176,7 @@ impl Net {
     }
     fn build(store: Arc<Store>, contact: Option<&str>, allow_local: bool) -> Net {
         let about = contact.map(|c| c.chars().filter(|c| !c.is_control()).collect::<String>());
-        let name = format!(
-            "Colchis/{} ({})",
-            env!("CARGO_PKG_VERSION"),
-            about.as_deref().unwrap_or("local research tool")
-        );
+        let name = format!("Colchis/{} ({})", env!("CARGO_PKG_VERSION"), about.as_deref().unwrap_or("local research tool"));
         let config = UreqConfig::builder()
             .proxy(None)
             .max_redirects(0)
@@ -201,7 +197,7 @@ impl Net {
     pub fn check(&self, raw: &str) -> Result<Url, Refusal> {
         let url = Url::parse(raw).map_err(|_| Refusal::BadUrl(raw.chars().take(200).collect()))?;
         let host = url.host_str().unwrap_or("").to_string();
-        if !matches!(url.scheme(), "http" | "https") || host.is_empty() || !url.username().is_empty() || url.password().is_some() {
+        if raw.len() > 4000 || !matches!(url.scheme(), "http" | "https") || host.is_empty() || !url.username().is_empty() || url.password().is_some() {
             return Err(Refusal::BadUrl(raw.chars().take(200).collect()));
         }
         if self.allow_local {
@@ -303,7 +299,7 @@ impl Net {
             let head = |k: &str| resp.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
             if matches!(status, 301 | 302 | 303 | 307 | 308) {
                 let to = head("location").ok_or(Refusal::Server(status, host))?;
-                let next = url.join(&to).map_err(|_| Refusal::BadUrl(to))?;
+                let next = url.join(&to).map_err(|_| Refusal::BadUrl(short(&to)))?;
                 url = self.check(next.as_str())?;
                 continue;
             }
@@ -311,7 +307,7 @@ impl Net {
             let mut out = Resp {
                 status,
                 url: url.to_string(),
-                ctype: head("content-type").unwrap_or_default().to_ascii_lowercase(),
+                ctype: head("content-type").unwrap_or_default().chars().take(120).collect::<String>().to_ascii_lowercase(),
                 etag: head("etag"),
                 modified: head("last-modified"),
                 ..Default::default()
@@ -367,9 +363,20 @@ fn bot_check(r: &Resp) -> bool {
     }
     let head = String::from_utf8_lossy(&r.body[..r.body.len().min(20_000)]);
     let title = head.split("<title").nth(1).and_then(|t| t.split("</title").next()).unwrap_or("");
-    ["Just a moment", "Attention Required", "not a bot", "Are you a robot", "Access Denied", "Verify you are human", "Human Verification", "Bot Verification", "Pardon Our Interruption", "Client Challenge"]
-        .iter()
-        .any(|m| title.contains(m))
+    [
+        "Just a moment",
+        "Attention Required",
+        "not a bot",
+        "Are you a robot",
+        "Access Denied",
+        "Verify you are human",
+        "Human Verification",
+        "Bot Verification",
+        "Pardon Our Interruption",
+        "Client Challenge",
+    ]
+    .iter()
+    .any(|m| title.contains(m))
         || ["captcha-delivery.com", "/cdn-cgi/challenge-platform", "px-captcha", "_Incapsula_Resource", "awsWafCookieDomainList"]
             .iter()
             .any(|m| head.contains(m) && (r.status != 200 || r.body.len() < 15_000))
@@ -392,7 +399,29 @@ mod tests {
     use super::*;
     #[test]
     fn only_public_addresses() {
-        for bad in ["127.0.0.1", "10.1.1.1", "192.168.0.1", "172.16.5.5", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "198.18.0.1", "::1", "::", "fe80::1", "fc00::1", "fd00:ec2::254", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:7f00:1::", "2001:db8::1", "2001::1"] {
+        for bad in [
+            "127.0.0.1",
+            "10.1.1.1",
+            "192.168.0.1",
+            "172.16.5.5",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "224.0.0.1",
+            "255.255.255.255",
+            "198.18.0.1",
+            "::1",
+            "::",
+            "fe80::1",
+            "fc00::1",
+            "fd00:ec2::254",
+            "::ffff:127.0.0.1",
+            "::ffff:10.0.0.1",
+            "64:ff9b::a00:1",
+            "2002:7f00:1::",
+            "2001:db8::1",
+            "2001::1",
+        ] {
             assert!(!is_public(bad.parse().unwrap()), "{bad}");
         }
         for good in ["1.1.1.1", "140.82.112.3", "2606:4700::1111", "2a00:1450:4001::1", "2001:4860:4860::8888"] {
@@ -402,7 +431,20 @@ mod tests {
     #[test]
     fn url_gate() {
         let n = Net::new(Arc::new(Store::memory()), None);
-        for bad in ["http://localhost/", "http://127.1/", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://router.lan/", "http://intranet/", "file:///etc/passwd", "ftp://a.com/", "http://user:pw@example.com/", "http://example.com:22/", "http://metadata.google.internal/"] {
+        for bad in [
+            "http://localhost/",
+            "http://127.1/",
+            "http://2130706433/",
+            "http://0x7f.1/",
+            "http://[::1]/",
+            "http://router.lan/",
+            "http://intranet/",
+            "file:///etc/passwd",
+            "ftp://a.com/",
+            "http://user:pw@example.com/",
+            "http://example.com:22/",
+            "http://metadata.google.internal/",
+        ] {
             assert!(n.check(bad).is_err(), "{bad}");
         }
         assert!(n.check("https://example.com/a?b").is_ok());

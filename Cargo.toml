@@ -2,12 +2,13 @@
 name = "colchis"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.91"
 description = "A free, local web search, reader and data-source library for AI agents. One binary: MCP server and command line."
 license = "MIT"
 keywords = ["search", "mcp", "agents", "crawler", "markdown"]
 categories = ["command-line-utilities", "web-programming"]
-exclude = ["bench/runs"]
+repository = "https://github.com/draconitic-labs/colchis"
+exclude = ["bench/runs", "build.sh"]
 
 [dependencies]
 ureq = { version = "3.6", default-features = false, features = ["rustls", "gzip"] }
@@ -21,6 +22,10 @@ url = "2"
 regex = "1"
 encoding_rs = "0.8"
 flate2 = "1"
+
+[lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
 
 [profile.release]
 opt-level = 3

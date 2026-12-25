@@ -16,8 +16,8 @@ link = "{url}"
 text = "{story_text|html|max:600}"
 date = "{created_at}"
 fields = { points = "points", comments = "num_comments", discussion = "objectID" }
-classes = ["any"]
-weight = 0.6
+classes = ["tech", "code", "news", "product", "ai"]
+weight = 0.5
 sample = { q = "common crawl" }
 expect = "(?i)common crawl"
 

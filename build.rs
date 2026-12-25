@@ -3,8 +3,7 @@ use std::{env, fs, path::Path};
 fn main() {
     let dir = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("connectors");
     println!("cargo:rerun-if-changed=connectors");
-    let mut names: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
+    let mut names: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
     names.sort();
     let mut out = String::from("pub static FILES: &[(&str, &str)] = &[\n");
     for p in names {

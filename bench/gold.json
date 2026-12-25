@@ -305,7 +305,7 @@
    "answer": "4\\.0",
    "source": "bls\\.gov|fred\\.stlouisfed\\.org",
    "gold": "https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000",
-   "gold_ok": false
+   "gold_ok": true
   },
   {
    "id": "cpi-series",
@@ -485,7 +485,7 @@
    "answer": "(?i)archived",
    "source": "github\\.com/StractOrg",
    "gold": "https://api.github.com/repos/StractOrg/stract",
-   "gold_ok": true
+   "gold_ok": false
   },
   {
    "id": "smithay",
@@ -541,5 +541,19 @@
    "gold": "https://arxiv.org/abs/1603.09320",
    "gold_ok": true
   }
- ]
+ ],
+ "values": {
+  "ollama_latest": "0\\.40\\.26",
+  "rust_latest": "1\\.101\\.0",
+  "tokio_latest": "1\\.55\\.0",
+  "express_latest": "5\\.3\\.0",
+  "unemployment": "4\\.0",
+  "debt": "40833934536082\\.87|40,833,934,536,082\\.87|40\\.83\\d* ?trillion",
+  "nobel": "Kagan|Soai",
+  "kernel": "7\\.4",
+  "mcp": "2026-07-28",
+  "smithay_latest": "0\\.7\\.1",
+  "commoncrawl": "CC-MAIN-2026-51",
+  "quake": "South\\ Sandwich\\ Islands\\ region"
+ }
 }

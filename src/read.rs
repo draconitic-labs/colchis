@@ -25,13 +25,34 @@ pub fn tidy_url(raw: &str) -> String {
     let full = if raw.contains("://") { raw.to_string() } else { format!("https://{raw}") };
     let Ok(mut u) = Url::parse(&full) else { return full };
     u.set_fragment(None);
-    let keep: Vec<(String, String)> = u.query_pairs().filter(|(k, _)| !k.starts_with("utm_") && !matches!(&**k, "gclid" | "fbclid" | "mc_cid" | "mc_eid" | "igshid")).map(|(a, b)| (a.into(), b.into())).collect();
+    let keep: Vec<(String, String)> =
+        u.query_pairs().filter(|(k, _)| !k.starts_with("utm_") && !matches!(&**k, "gclid" | "fbclid" | "mc_cid" | "mc_eid" | "igshid")).map(|(a, b)| (a.into(), b.into())).collect();
     if keep.is_empty() {
         u.set_query(None);
     } else if keep.len() != u.query_pairs().count() {
         u.query_pairs_mut().clear().extend_pairs(keep);
     }
     u.into()
+}
+
+/// Links in a Markdown document, each with the rest of its line: in an llms.txt that is what the
+/// page is about.
+fn text_links(text: &str, base: &url::Url) -> Vec<(String, String)> {
+    static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let r = R.get_or_init(|| regex::Regex::new(r"\[([^\]\n]{1,300})\]\(<?([^)\s>]{1,1000})").unwrap());
+    let mut out = vec![];
+    for line in text.lines() {
+        let all: Vec<_> = r.captures_iter(line).collect();
+        for c in &all {
+            let Some(u) = base.join(&c[2]).ok().filter(|u| matches!(u.scheme(), "http" | "https")) else { continue };
+            let about = if all.len() == 1 { line.rsplit_once("):").map_or("", |x| x.1.trim()) } else { "" };
+            out.push((u.to_string(), format!("{} {}", &c[1], about.chars().take(300).collect::<String>()).trim().to_string()));
+            if out.len() >= 3000 {
+                return out;
+            }
+        }
+    }
+    out
 }
 
 impl App {
@@ -88,9 +109,9 @@ impl App {
         } else if got.ctype.starts_with("text/") || ["json", "xml", "yaml", "javascript", "toml"].iter().any(|t| got.ctype.contains(t)) {
             let text: String = html::decode(&got.body, &got.ctype).chars().filter(|c| !html::invisible(*c)).collect();
             let title = text.lines().find_map(|l| l.strip_prefix("# ")).unwrap_or(url.path()).trim().to_string();
-            Page { title, text, ..Default::default() }
+            Page { title, links: text_links(&text, &url), text, ..Default::default() }
         } else {
-            return Err(Refusal::Unsupported(format!("{} is {}, not a text document.", got.url, if got.ctype.is_empty() { "an unknown type" } else { &got.ctype })));
+            return Err(Refusal::Unsupported(format!("{} is {}, not a text document.", got.url, got.ctype.split([';', ' ']).next().filter(|t| !t.is_empty()).unwrap_or("an unknown type"))));
         };
         if got.truncated {
             page.note = Some("The document was cut at 12 MB.".into());
@@ -179,5 +200,15 @@ mod tests {
         assert_eq!(tidy_url("example.com/a?utm_source=x&b=1#c"), "https://example.com/a?b=1");
         assert_eq!(tidy_url("https://example.com/?q=a%20b"), "https://example.com/?q=a%20b");
         assert_eq!(http_date("Wed, 23 Dec 2026 10:00:00 GMT").as_deref(), Some("2026-12-23"));
+    }
+}
+
+#[cfg(test)]
+mod link_tests {
+    #[test]
+    fn markdown_links_carry_their_description() {
+        let base = url::Url::parse("https://e.com/docs/llms.txt").unwrap();
+        let l = super::text_links("# Docs\n- [Hooks](hooks.md): Events that can block a tool call\nSee [a](/a) and [b](mailto:x@e.com).", &base);
+        assert_eq!(l, [("https://e.com/docs/hooks.md".into(), "Hooks Events that can block a tool call".into()), ("https://e.com/a".to_string(), "a".to_string())]);
     }
 }

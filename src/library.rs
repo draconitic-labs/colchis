@@ -311,7 +311,7 @@ impl Library {
             // An empty answer may be a passing fault, so it is not worth keeping for long.
             net.store.put_raw(&format!("api:{url} {}", o.body.as_ref().map(|b| fill_json(b, &vars)).unwrap_or_default()), &bytes, 300);
             if let Some(e) = data.get("error").filter(|e| !e.is_null()) {
-                return Err(Refusal::Unsupported(format!("{} answered: {}", p.title, scalar(e).chars().take(160).collect::<String>())));
+                return Err(Refusal::Unsupported(format!("{} answered: \"{}\"", p.title, scalar(e).chars().filter(|c| !c.is_control()).take(160).collect::<String>())));
             }
         }
         Ok(Answer { provider: p.id.clone(), op: o.id.clone(), records, request: url, licence: p.licence.clone(), fetched })
@@ -406,7 +406,7 @@ fn scalar(v: &Value) -> String {
         Value::Null => String::new(),
         Value::String(s) => s.clone(),
         Value::Array(a) => a.iter().map(scalar).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "),
-        Value::Object(o) => o.get("#").map(scalar).unwrap_or_else(|| v.to_string()),
+        Value::Object(o) => o.get("#").or(o.get("info")).map(scalar).unwrap_or_else(|| v.to_string()),
         v => v.to_string(),
     }
 }

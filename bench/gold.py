@@ -10,9 +10,11 @@ def get(u):
     return b.decode("utf8","replace")
 def J(u): return json.loads(get(u))
 G={}
+try: OLD=json.load(open(D/"gold.json")).get("values",{}) # keep the last value when a quota runs out
+except OSError: OLD={}
 def t(k,f):
     try: G[k]=f()
-    except Exception as e: G[k]=None; print("gold failed",k,repr(e)[:120],file=sys.stderr)
+    except Exception as e: G[k]=OLD.get(k); print("gold failed",k,repr(e)[:120],file=sys.stderr)
 e=re.escape
 t("ollama_latest",lambda:e(J("https://api.github.com/repos/ollama/ollama/releases/latest")["tag_name"].lstrip("v")))
 t("rust_latest",lambda:e(re.search(r'\[pkg\.rust\]\s+version = "([\d.]+)',get("https://static.rust-lang.org/dist/channel-rust-stable.toml"))[1]))
@@ -41,5 +43,5 @@ for l in open(D/"questions.tsv"):
     x=get(u); ok=bool(re.search(a,x))
     print("ok " if ok else "BAD",i,len(x),"" if ok else a+" "+x[:80].replace("\n"," "))
     out.append(dict(id=i,cls=c,q=q,answer=a,source=s,gold=u,gold_ok=ok)); time.sleep(.3)
-out={"date":time.strftime("%F"),"questions":out}
+out={"date":time.strftime("%F"),"values":G,"questions":out}
 (D/"gold.json").write_text(json.dumps(out,indent=1))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ask one tool every benchmark question and score its raw output.
 
-  run.py NAME [--split dev|test|all] [--warm] -- command ... {q}
+  run.py NAME [--split dev|test|all] [--file SET.tsv] [--pause SECONDS] [--warm] -- command ... {q}
 
 answer: the expected answer appears in the text a model would see
 source: an accepted authoritative source is among the results
@@ -10,14 +10,18 @@ import json,re,subprocess,sys,time,pathlib,os,tempfile,shutil,statistics as st
 D=pathlib.Path(__file__).parent
 a=sys.argv[1:]; cut=a.index("--"); cmd=a[cut+1:]; opts=a[:cut]; name=opts[0]
 split=opts[opts.index("--split")+1] if "--split" in opts else "dev"
-G=json.load(open(D/"gold.json"))["questions"]
+if "--file" in opts: # a question set of its own, always run whole
+    split="all"; G=[dict(zip(("id","cls","q","answer","source","gold"),l.rstrip("\n").split("\t"))) for l in open(opts[opts.index("--file")+1]) if l.strip() and not l.startswith("#")]
+else: G=json.load(open(D/"gold.json"))["questions"]
 Q=[(i,q) for i,q in enumerate(G) if split=="all" or (i%2==0)==(split=="dev")]
 tmp=None
 env=dict(os.environ)
 if "--warm" not in opts:
     tmp=tempfile.mkdtemp(prefix="colchis-bench-",dir=os.path.expanduser("~/.cache")); env["COLCHIS_DATA"]=tmp
 rows=[]
+pause=float(opts[opts.index("--pause")+1]) if "--pause" in opts else 0 # an agent does not ask twelve questions a minute
 for i,q in Q:
+    if rows: time.sleep(pause)
     t=time.time()
     p=subprocess.run(["/usr/bin/time","-f","RSS %M"]+[c.replace("{q}",q["q"]) for c in cmd],capture_output=True,text=True,env=env,timeout=120)
     dt=time.time()-t; o=p.stdout; m=re.search(r"RSS (\d+)",p.stderr)

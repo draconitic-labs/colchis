@@ -61,15 +61,39 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
         c.args(args);
         c
     };
-    let mut out = None;
-    if let Some(b) = which("bwrap") {
-        let mut c = Command::new(b);
-        c.args(["--ro-bind", "/usr", "/usr", "--ro-bind-try", "/lib", "/lib", "--ro-bind-try", "/lib64", "/lib64", "--ro-bind-try", "/etc/fonts", "/etc/fonts", "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache", "--unshare-all", "--die-with-parent", "--clearenv", "--"]);
-        let inner = plain();
+    // The sandbox is tried on nothing first. If it works here, the PDF is only ever read inside
+    // it: a file that breaks the reader must not earn a second try outside.
+    let boxed = |inner: &Command| {
+        let mut c = Command::new(which("bwrap")?);
+        c.args([
+            "--ro-bind",
+            "/usr",
+            "/usr",
+            "--ro-bind-try",
+            "/lib",
+            "/lib",
+            "--ro-bind-try",
+            "/lib64",
+            "/lib64",
+            "--ro-bind-try",
+            "/etc/fonts",
+            "/etc/fonts",
+            "--ro-bind-try",
+            "/etc/ld.so.cache",
+            "/etc/ld.so.cache",
+            "--unshare-all",
+            "--die-with-parent",
+            "--clearenv",
+            "--",
+        ]);
         c.arg(inner.get_program()).args(inner.get_args());
-        out = run(c, bytes.clone(), limit, 40_000_000).filter(|o| !o.is_empty());
-    }
-    let out = out.or_else(|| run(plain(), bytes, limit, 40_000_000)).ok_or("The PDF could not be read; it may be damaged or encrypted.")?;
+        Some(c)
+    };
+    let mut probe = Command::new(&tool);
+    probe.arg("-v");
+    let works = boxed(&probe).and_then(|mut c| c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().ok()).is_some_and(|s| s.success());
+    let job = if works { boxed(&plain()).unwrap_or_else(plain) } else { plain() };
+    let out = run(job, bytes, limit, 40_000_000).filter(|o| !o.is_empty()).ok_or("The PDF could not be read; it may be damaged or encrypted.")?;
     let text = String::from_utf8_lossy(&out);
     let mut md = String::new();
     for (i, page) in text.split('\u{c}').enumerate() {
@@ -150,7 +174,8 @@ fn relay(mut c: TcpStream) -> std::io::Result<()> {
         // Plain HTTP: one request per connection, in origin form.
         let path = url::Url::parse(target).map(|u| u[url::Position::BeforePath..url::Position::AfterQuery].to_string()).unwrap_or_default();
         let rest = text.split_once("\r\n").map_or("", |x| x.1);
-        let rest: String = rest.lines().filter(|l| !l.is_empty() && !l.to_ascii_lowercase().starts_with("proxy-") && !l.to_ascii_lowercase().starts_with("connection:")).map(|l| format!("{l}\r\n")).collect();
+        let rest: String =
+            rest.lines().filter(|l| !l.is_empty() && !l.to_ascii_lowercase().starts_with("proxy-") && !l.to_ascii_lowercase().starts_with("connection:")).map(|l| format!("{l}\r\n")).collect();
         s.write_all(format!("{method} {path} HTTP/1.1\r\n{rest}connection: close\r\n\r\n").as_bytes())?;
     }
     let (mut c2, mut s2) = (c.try_clone()?, s.try_clone()?);
@@ -171,15 +196,67 @@ pub fn rendered(url: &str, agent: &str, limit: Duration) -> Result<String, Strin
     let profile = std::env::temp_dir().join(format!("colchis-render-{}-{}", std::process::id(), gate.port));
     std::fs::create_dir(&profile).map_err(|e| e.to_string())?;
     let mut c = Command::new(browser);
-    c.args(["--headless=new", "--dump-dom", "--virtual-time-budget=9000", "--no-first-run", "--disable-gpu", "--disable-extensions", "--disable-sync", "--disable-quic", "--mute-audio", "--disable-background-networking", "--disable-component-update", "--no-default-browser-check", "--password-store=basic", "--blink-settings=imagesEnabled=false", "--renderer-process-limit=1", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--proxy-bypass-list=<-loopback>"])
-        .arg(format!("--timeout={}", limit.as_millis().min(20_000)))
-        .arg(format!("--proxy-server=http://127.0.0.1:{}", gate.port))
-        .arg(format!("--user-data-dir={}", profile.display()))
-        .arg(format!("--user-agent={agent}"))
-        .arg(url)
-        .env_remove("DISPLAY")
-        .env_remove("WAYLAND_DISPLAY");
+    c.args([
+        "--headless=new",
+        "--dump-dom",
+        "--virtual-time-budget=9000",
+        "--no-first-run",
+        "--disable-gpu",
+        "--disable-extensions",
+        "--disable-sync",
+        "--disable-quic",
+        "--mute-audio",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--no-default-browser-check",
+        "--password-store=basic",
+        "--blink-settings=imagesEnabled=false",
+        "--renderer-process-limit=1",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--proxy-bypass-list=<-loopback>",
+    ])
+    .arg(format!("--timeout={}", limit.as_millis().min(20_000)))
+    .arg(format!("--proxy-server=http://127.0.0.1:{}", gate.port))
+    .arg(format!("--user-data-dir={}", profile.display()))
+    .arg(format!("--user-agent={agent}"))
+    .arg(url)
+    .env_remove("DISPLAY")
+    .env_remove("WAYLAND_DISPLAY");
     let out = run(c, vec![], limit, 20_000_000);
     let _ = std::fs::remove_dir_all(&profile);
     out.map(|b| String::from_utf8_lossy(&b).into_owned()).filter(|s| s.len() > 60).ok_or("The browser returned nothing in time.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// What the browser gets when a page asks for something on this machine or network.
+    #[test]
+    fn the_gate_refuses_private_places_and_odd_ports() {
+        let secret = TcpListener::bind("127.0.0.1:0").unwrap();
+        let gate = Gate::open().unwrap();
+        let here = secret.local_addr().unwrap().port();
+        for ask in [
+            format!("CONNECT 127.0.0.1:{here} HTTP/1.1\r\n\r\n"),
+            "CONNECT localhost:443 HTTP/1.1\r\n\r\n".into(),
+            "CONNECT 192.168.1.1:443 HTTP/1.1\r\n\r\n".into(),
+            "CONNECT [::1]:443 HTTP/1.1\r\n\r\n".into(),
+            "GET http://169.254.169.254/latest/meta-data HTTP/1.1\r\n\r\n".into(),
+            "CONNECT 1.1.1.1:22 HTTP/1.1\r\n\r\n".into(),
+        ] {
+            let mut c = TcpStream::connect(("127.0.0.1", gate.port)).unwrap();
+            c.write_all(ask.as_bytes()).unwrap();
+            let mut got = String::new();
+            c.read_to_string(&mut got).unwrap();
+            assert!(got.starts_with("HTTP/1.1 403"), "{ask} -> {got}");
+        }
+        secret.set_nonblocking(true).unwrap();
+        assert!(secret.accept().is_err(), "something reached the private listener");
+    }
+    #[test]
+    fn a_broken_pdf_is_an_error() {
+        if which("pdftotext").is_some() {
+            assert!(pdf(b"%PDF-1.4 not really".to_vec(), Duration::from_secs(5)).is_err());
+        }
+    }
 }

@@ -69,23 +69,19 @@ impl Store {
     pub fn page(&self, url: &str) -> Option<Page> {
         let db = self.db();
         let page = db
-            .query_row(
-                "SELECT url,title,text,published,fetched,etag,modified,links,note FROM pages WHERE url=?",
-                [url],
-                |r| {
-                    Ok(Page {
-                        url: r.get(0)?,
-                        title: r.get(1)?,
-                        text: r.get(2)?,
-                        published: r.get(3)?,
-                        fetched: r.get(4)?,
-                        etag: r.get(5)?,
-                        modified: r.get(6)?,
-                        links: serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_default(),
-                        note: r.get(8)?,
-                    })
-                },
-            )
+            .query_row("SELECT url,title,text,published,fetched,etag,modified,links,note FROM pages WHERE url=?", [url], |r| {
+                Ok(Page {
+                    url: r.get(0)?,
+                    title: r.get(1)?,
+                    text: r.get(2)?,
+                    published: r.get(3)?,
+                    fetched: r.get(4)?,
+                    etag: r.get(5)?,
+                    modified: r.get(6)?,
+                    links: serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_default(),
+                    note: r.get(8)?,
+                })
+            })
             .optional()
             .ok()??;
         let _ = db.execute("UPDATE pages SET used=? WHERE url=?", params![now(), url]);
@@ -109,19 +105,11 @@ impl Store {
     }
 
     pub fn raw(&self, key: &str) -> Option<(Vec<u8>, i64)> {
-        self.db()
-            .query_row("SELECT body,fetched FROM raw WHERE key=? AND expires>?", params![key, now()], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
-            .optional()
-            .ok()?
+        self.db().query_row("SELECT body,fetched FROM raw WHERE key=? AND expires>?", params![key, now()], |r| Ok((r.get(0)?, r.get(1)?))).optional().ok()?
     }
     pub fn put_raw(&self, key: &str, body: &[u8], ttl_secs: i64) {
         let t = now();
-        let _ = self.db().execute(
-            "INSERT OR REPLACE INTO raw(key,body,fetched,expires) VALUES(?,?,?,?)",
-            params![key, body, t, t + ttl_secs],
-        );
+        let _ = self.db().execute("INSERT OR REPLACE INTO raw(key,body,fetched,expires) VALUES(?,?,?,?)", params![key, body, t, t + ttl_secs]);
     }
 
     /// Reserve the next request slot for `host`. Returns how long to wait, in milliseconds.
@@ -144,14 +132,10 @@ impl Store {
     }
     /// The host asked us to stay away (429 or Retry-After).
     pub fn hold(&self, host: &str, secs: i64) {
-        let _ = self.db().execute(
-            "INSERT INTO hosts(host,next_ms,hold) VALUES(?1,0,?2) ON CONFLICT(host) DO UPDATE SET hold=?2",
-            params![host, now() + secs],
-        );
+        let _ = self.db().execute("INSERT INTO hosts(host,next_ms,hold) VALUES(?1,0,?2) ON CONFLICT(host) DO UPDATE SET hold=?2", params![host, now() + secs]);
     }
     pub fn held(&self, host: &str) -> Option<i64> {
-        let until: i64 =
-            self.db().query_row("SELECT hold FROM hosts WHERE host=?", [host], |r| r.get(0)).optional().ok()??;
+        let until: i64 = self.db().query_row("SELECT hold FROM hosts WHERE host=?", [host], |r| r.get(0)).optional().ok()??;
         (until > now()).then(|| until - now())
     }
 
@@ -164,9 +148,7 @@ impl Store {
         ) else {
             return vec![];
         };
-        st.query_map(params![query, limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
-            .map(|rows| rows.flatten().collect())
-            .unwrap_or_default()
+        st.query_map(params![query, limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).map(|rows| rows.flatten().collect()).unwrap_or_default()
     }
 
     /// Drop expired answers, then the least recently used pages, until the file fits its budget.
@@ -196,11 +178,7 @@ impl Store {
     pub fn stats(&self) -> (i64, i64, i64) {
         let db = self.db();
         let one = |q: &str| db.query_row(q, [], |r| r.get::<_, i64>(0)).unwrap_or(0);
-        (
-            one("SELECT count(*) FROM pages"),
-            one("SELECT count(*) FROM raw"),
-            one("SELECT (SELECT page_count FROM pragma_page_count)*(SELECT page_size FROM pragma_page_size)"),
-        )
+        (one("SELECT count(*) FROM pages"), one("SELECT count(*) FROM raw"), one("SELECT (SELECT page_count FROM pragma_page_count)*(SELECT page_size FROM pragma_page_size)"))
     }
 }
 

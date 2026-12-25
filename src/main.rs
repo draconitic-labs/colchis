@@ -73,7 +73,7 @@ fn main() -> ExitCode {
         Err(e) => return fail(&e),
     };
     if matches!(cmd.as_str(), "" | "help" | "--help" | "-h") {
-        say(&format!("{HELP}"));
+        say(HELP);
         return ExitCode::SUCCESS;
     }
     if matches!(cmd.as_str(), "--version" | "-V" | "version") {
@@ -157,7 +157,7 @@ fn main() -> ExitCode {
             "get"
         }
         "doctor" => {
-            say(&format!("{}", mcp::doctor(&app)));
+            say(&mcp::doctor(&app));
             return ExitCode::SUCCESS;
         }
         "check" => {
@@ -184,7 +184,7 @@ fn main() -> ExitCode {
     };
     match mcp::call(&app, tool, &args.into(), a.has("json")) {
         Ok(t) => {
-            say(&format!("{t}"));
+            say(&t);
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e),

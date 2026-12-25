@@ -64,6 +64,8 @@ pub struct Report {
     pub coverage: f32,
     /// Question words that no result mentions.
     pub missing: Vec<String>,
+    /// What was weighed: coverage, whether it names the subject, address.
+    pub considered: Vec<String>,
     pub millis: u128,
 }
 
@@ -204,18 +206,26 @@ impl App {
                     .flat_map(|(i, r)| {
                         let prior = prior * o.weight.unwrap_or(1.0) / (1.0 + i as f32 * 0.25);
                         // The whole document is a second candidate, opened only if it looks useful.
-                        let whole = (!r.full.is_empty() && i < 2).then(|| Found { title: r.title.clone(), url: r.full.clone(), snippet: r.text.clone(), date: r.date.clone(), via: vec![name.clone()], prior, official: p.primary, ..Default::default() });
+                        let whole = (!r.full.is_empty() && i < 2).then(|| Found {
+                            title: r.title.clone(),
+                            url: r.full.clone(),
+                            snippet: r.text.clone(),
+                            date: r.date.clone(),
+                            via: vec![name.clone()],
+                            prior,
+                            ..Default::default()
+                        });
                         let record = Found {
-                        snippet: if o.direct { library::render(&r) } else { r.text.clone() },
-                        title: r.title,
-                        url: if r.url.is_empty() { a.request.clone() } else { tidy_url(&r.url) },
-                        date: r.date,
-                        via: vec![name.clone()],
-                        prior,
-                        direct: o.direct,
-                        official: p.primary,
-                        triggered,
-                        ..Default::default()
+                            snippet: if o.direct { library::render(&r) } else { r.text.clone() },
+                            title: r.title,
+                            url: if r.url.is_empty() { a.request.clone() } else { tidy_url(&r.url) },
+                            date: r.date,
+                            via: vec![name.clone()],
+                            prior,
+                            direct: o.direct,
+                            official: p.primary && triggered,
+                            triggered,
+                            ..Default::default()
                         };
                         std::iter::once(record).chain(whole)
                     })
@@ -357,7 +367,25 @@ impl App {
             jobs.push(Box::new(move || {
                 let cover = |t: &str, s: &str| text::coverage(&terms, &format!("{t} {s}"));
                 let any = terms.iter().map(|t| format!("\"{}\"", t.replace('"', ""))).collect::<Vec<_>>().join(" OR ");
-                let found = app.net.store.search(&any, 12).into_iter().filter(|(_, t, s, _, _)| cover(t, s) > 0.7).take(6).enumerate().map(|(i, (url, title, snippet, date, _))| Found { official: home.contains(&host_of(&url)), url, title, snippet, date, via: vec!["read before".into()], prior: 0.8 / (1.0 + i as f32 * 0.25), ..Default::default() }).collect();
+                let found = app
+                    .net
+                    .store
+                    .search(&any, 12)
+                    .into_iter()
+                    .filter(|(_, t, s, _, _)| cover(t, s) > 0.7)
+                    .take(6)
+                    .enumerate()
+                    .map(|(i, (url, title, snippet, date, _))| Found {
+                        official: home.contains(&host_of(&url)),
+                        url,
+                        title,
+                        snippet,
+                        date,
+                        via: vec!["read before".into()],
+                        prior: 0.8 / (1.0 + i as f32 * 0.25),
+                        ..Default::default()
+                    })
+                    .collect();
                 vec![Out::Asked("read before".into()), Out::Found(found)]
             }));
         } else {
@@ -445,14 +473,26 @@ impl App {
                                 return vec![Out::Miss(Miss { what: f.url.clone(), code: "needs_javascript".into(), why, advice: Some("Use read with render set to true.".into()) })];
                             }
                             let next = if f.official {
-                                let mut l: Vec<_> = p.links.iter().map(|(u, t)| (text::coverage(&q, &format!("{t} {}", u.replace(['/', '-', '_', '.'], " "))), u, t)).filter(|x| x.0 > 0.45 && !crate::site::skip_link(x.1)).collect();
+                                let mut l: Vec<_> = p
+                                    .links
+                                    .iter()
+                                    .map(|(u, t)| (text::coverage(&q, &format!("{t} {}", u.replace(['/', '-', '_', '.'], " "))), u, t))
+                                    .filter(|x| x.0 > 0.45 && !crate::site::skip_link(x.1))
+                                    .collect();
                                 l.sort_by(|a, b| b.0.total_cmp(&a.0));
                                 l.into_iter().take(3).map(|(_, u, t)| (u.clone(), t.clone())).collect()
                             } else {
                                 vec![]
                             };
                             let title = if p.title.is_empty() { f.title.clone() } else { p.title };
-                            vec![Out::Found(vec![Found { title, date: p.published.or(f.date.clone()), passages, next, snippet: if p.note.is_some() { f.snippet.clone() } else { String::new() }, ..f }])]
+                            vec![Out::Found(vec![Found {
+                                title,
+                                date: p.published.or(f.date.clone()),
+                                passages,
+                                next,
+                                snippet: if p.note.is_some() { f.snippet.clone() } else { String::new() },
+                                ..f
+                            }])]
                         }
                         // A dead or odd link is noise; a refusal by a likely source is news.
                         Err(e) if f.linked || !(e.is_no() || matches!(e, Refusal::Local(_) | Refusal::Timeout(_))) => vec![],
@@ -468,7 +508,15 @@ impl App {
                     Out::Found(list) => {
                         for f in list {
                             if let Some(old) = pool.iter_mut().find(|p| p.url == f.url && !p.direct) {
-                                fresh_links.extend(f.next.iter().map(|(u, t)| Found { url: tidy_url(u), title: t.clone(), via: vec![format!("link from {}", f.url)], prior: 0.6, official: host_of(u) == host_of(&f.url), linked: true, ..Default::default() }));
+                                fresh_links.extend(f.next.iter().filter(|(u, _)| tidy_url(u) != f.url).map(|(u, t)| Found {
+                                    url: tidy_url(u),
+                                    title: t.clone(),
+                                    via: vec![format!("link from {}", f.url)],
+                                    prior: 0.6,
+                                    official: host_of(u) == host_of(&f.url),
+                                    linked: true,
+                                    ..Default::default()
+                                }));
                                 let snippet = if f.passages.is_empty() { old.snippet.clone() } else { f.snippet.clone() };
                                 *old = Found { via: old.via.clone(), snippet, ..f };
                             }
@@ -480,7 +528,7 @@ impl App {
             take(vec![Out::Found(fresh_links)], &mut pool, &mut report);
         }
 
-        self.finish(&mut report, pool, &q, figure, &names, o);
+        self.finish(&mut report, pool, &q, figure, latest, &names, o);
         let typed = text::words(&question);
         report.missing = report.missing.iter().map(|t| if t == "maker" { "the maker".into() } else { typed.iter().find(|w| text::stem(w) == *t).unwrap_or(t).clone() }).collect();
         report.millis = begun.elapsed().as_millis();
@@ -493,7 +541,7 @@ impl App {
         text::coverage(q, &format!("{} {} {body}", f.title, f.snippet))
     }
 
-    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, names: &[String], o: &SearchOpts) {
+    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, latest: bool, names: &[String], o: &SearchOpts) {
         if !o.sites.is_empty() {
             // Named sites are a promise: nothing from anywhere else.
             let wanted: Vec<String> = o.sites.iter().filter_map(|s| url::Url::parse(&tidy_url(s)).ok()?.host_str().map(|h| h.trim_start_matches("www.").to_string())).collect();
@@ -530,12 +578,37 @@ impl App {
         };
         // Words count only when one passage holds them together; a long page mentions everything.
         let cover: Vec<f32> = pool.iter().map(|f| f.passages.iter().map(|p| text::coverage(q, &format!("{} {} {}", f.title, p.heading, p.text))).fold(0.0, f32::max)).collect();
+        // A tracker can lag. It leads only while no publisher's page with a figure is more recent.
+        let newer = |t: &Found| latest && pool.iter().any(|f| f.official && f.date > t.date && f.passages.iter().any(|p| text::has_figure(&p.text)));
         let mut hits: Vec<Hit> = pool
             .iter()
             .enumerate()
             .map(|(i, f)| {
-                let score = cover[i] + 0.5 * bm[i] / top + 0.3 * f.prior.min(1.6) + if f.official { 0.2 } else { 0.0 } + if f.triggered && f.official { 0.5 } else if f.triggered { 0.2 } else { 0.0 } + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 } - if figure && !f.passages.iter().any(|p| text::has_figure(&p.text)) { 0.3 } else { 0.0 };
-                Hit { title: f.title.clone(), url: f.url.clone(), date: f.date.clone(), via: f.via.clone(), standing: if f.official { "official".into() } else { String::new() }, score, ..Default::default() }
+                let score = cover[i]
+                    + 0.5 * bm[i] / top
+                    + 0.3 * f.prior.min(1.6)
+                    + if f.official { 0.2 } else { 0.0 }
+                    + if f.triggered && f.official {
+                        0.5
+                    } else if f.triggered && !newer(f) {
+                        0.2
+                    } else if latest && f.official && crate::site::has_version(&f.title) {
+                        0.5
+                    } else {
+                        0.0
+                    }
+                    + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 }
+                    - if figure && !f.passages.iter().any(|p| text::has_figure(&p.text)) { 0.3 } else { 0.0 }
+                    - if f.url.ends_with("llms.txt") { 0.5 } else { 0.0 };
+                Hit {
+                    title: f.title.clone(),
+                    url: f.url.clone(),
+                    date: f.date.clone(),
+                    via: f.via.clone(),
+                    standing: if f.official { "official".into() } else { String::new() },
+                    score,
+                    ..Default::default()
+                }
             })
             .collect();
         let mut order: Vec<usize> = (0..hits.len()).collect();
@@ -543,7 +616,8 @@ impl App {
         report.coverage = order.first().map_or(0.0, |i| if pool[*i].triggered { cover[*i].max(0.6) } else { cover[*i] });
         // Leave out what merely shares a word. An empty answer is more useful than a wrong page.
         let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.6).max(0.5);
-        order.retain(|i| pool[*i].triggered || (cover[*i] >= floor && on_subject(&pool[*i], cover[*i])));
+        report.considered = order.iter().take(25).map(|i| format!("{:.2} {} {}", cover[*i], if on_subject(&pool[*i], cover[*i]) { "on" } else { "off" }, pool[*i].url)).collect();
+        order.retain(|i| pool[*i].triggered || (cover[*i] >= (if pool[*i].official { 0.4 } else { floor }) && on_subject(&pool[*i], cover[*i])));
         // Fill the token budget from the top, skipping passages already shown.
         let mut budget = o.max_tokens.max(200);
         let mut shown: Vec<HashSet<String>> = vec![];
@@ -557,7 +631,13 @@ impl App {
             if *n >= 3 && o.sites.is_empty() {
                 continue;
             }
-            let (many, size) = if pool[i].direct && report.hits.len() < 3 { (1, 1300) } else if report.hits.len() < 2 { (3, 750) } else { (2, 450) };
+            let (many, size) = if pool[i].direct && pool[i].passages.len() == 1 && report.hits.len() < 3 {
+                (1, 1300)
+            } else if report.hits.len() < 2 {
+                (3, 750)
+            } else {
+                (2, 450)
+            };
             for p in pool[i].passages.iter().take(many) {
                 let t = text::focus(&text::plain(&p.text), q, figure, size);
                 let bag: HashSet<String> = text::words(&t).into_iter().collect();

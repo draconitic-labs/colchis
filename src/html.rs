@@ -4,9 +4,44 @@ use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
 const MAX_DEPTH: usize = 180;
-const DROP: &[&str] = &["script", "style", "noscript", "svg", "template", "iframe", "button", "select", "input", "textarea", "canvas", "object", "embed", "dialog", "head", "video", "audio", "link", "meta"];
+const DROP: &[&str] =
+    &["script", "style", "noscript", "svg", "template", "iframe", "button", "select", "input", "textarea", "canvas", "object", "embed", "dialog", "head", "video", "audio", "link", "meta"];
 const CHROME: &[&str] = &["nav", "footer", "aside"];
-const NOISE: &[&str] = &["cookie", "consent", "breadcrumb", "sidebar", "share", "social", "newsletter", "advert", "promo", "related-posts", "references", "citation-list", "catlinks", "mw-jump-link", "hatnote", "authority-control", "comments", "navbox", "skip-link", "mw-editsection", "reflist", "toc", "headerlink", "pilcrow", "pagination", "site-header", "site-footer", "menu", "navigation", "metadata", "noprint", "visually-hidden", "sr-only"];
+const NOISE: &[&str] = &[
+    "cookie",
+    "consent",
+    "breadcrumb",
+    "sidebar",
+    "share",
+    "social",
+    "newsletter",
+    "advert",
+    "promo",
+    "related-posts",
+    "references",
+    "citation-list",
+    "catlinks",
+    "mw-jump-link",
+    "hatnote",
+    "authority-control",
+    "comments",
+    "navbox",
+    "skip-link",
+    "mw-editsection",
+    "reflist",
+    "toc",
+    "headerlink",
+    "pilcrow",
+    "pagination",
+    "site-header",
+    "site-footer",
+    "menu",
+    "navigation",
+    "metadata",
+    "noprint",
+    "visually-hidden",
+    "sr-only",
+];
 
 fn sel(s: &str) -> Selector {
     Selector::parse(s).expect("built-in selector")
@@ -216,7 +251,11 @@ impl Writer<'_> {
                 self.line();
             }
             "ul" | "ol" => {
-                if self.list.is_empty() { self.blank() } else { self.line() }
+                if self.list.is_empty() {
+                    self.blank()
+                } else {
+                    self.line()
+                }
                 self.list.push((v.name() == "ol").then_some(1));
                 self.kids(e, depth);
                 self.list.pop();
@@ -360,7 +399,8 @@ pub fn iso_date(s: &str) -> Option<String> {
 }
 
 fn published(doc: &Html, raw: &str) -> Option<String> {
-    let tags = ["article:modified_time", "og:updated_time", "last-modified", "dateModified", "article:published_time", "datePublished", "citation_publication_date", "dc.date", "dcterms.modified", "date"];
+    let tags =
+        ["article:modified_time", "og:updated_time", "last-modified", "dateModified", "article:published_time", "datePublished", "citation_publication_date", "dc.date", "dcterms.modified", "date"];
     if let Some(d) = meta(doc, &tags).and_then(|s| iso_date(&s)) {
         return Some(d);
     }
@@ -405,7 +445,8 @@ pub fn extract(raw: &str, url: &Url, whole: bool) -> Extracted {
         }
     }
     let description = meta(&doc, &["description", "og:description"]).map(clean);
-    let shell = text.len() < 250 && raw.matches("<script").count() > 0;
+    // A sentence of its own means the page is short, not empty.
+    let shell = text.len() < 250 && !text.lines().any(|l| l.len() > 80 && !l.to_lowercase().contains("javascript")) && raw.matches("<script").count() > 0;
     let text = match description {
         Some(d) if text.len() < 250 && !text.contains(&d) => format!("{d}\n\n{text}"),
         _ => text,
@@ -463,7 +504,9 @@ mod tests {
     }
     #[test]
     fn blocks() {
-        let t = md("<body><nav>menu</nav><h1>Hi <a href=#x>#</a></h1><p>One <b>two</b> <a href='../b'>three</a>.</p><ul><li>a<ul><li>b</li></ul></li></ul><pre>x\n  y</pre><table><tr><th>k</th><th>v</th></tr><tr><td>1</td><td>2|3</td></tr></table></body>");
+        let t = md(
+            "<body><nav>menu</nav><h1>Hi <a href=#x>#</a></h1><p>One <b>two</b> <a href='../b'>three</a>.</p><ul><li>a<ul><li>b</li></ul></li></ul><pre>x\n  y</pre><table><tr><th>k</th><th>v</th></tr><tr><td>1</td><td>2|3</td></tr></table></body>",
+        );
         assert_eq!(t, "# Hi\n\nOne **two** [three](https://e.com/b).\n\n- a\n  - b\n\n```\nx\n  y\n```\n\n| k | v |\n|---|---|\n| 1 | 2\\|3 |");
     }
     #[test]

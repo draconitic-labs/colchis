@@ -70,7 +70,7 @@ impl Atlas {
     }
 }
 
-fn has_version(s: &str) -> bool {
+pub fn has_version(s: &str) -> bool {
     s.split_whitespace().any(|w| w.trim_start_matches('v').split('.').take(2).filter(|p| !p.is_empty() && p.len() < 5 && p.bytes().all(|b| b.is_ascii_digit())).count() == 2)
 }
 
@@ -198,7 +198,9 @@ impl App {
             let t = String::from_utf8_lossy(&body);
             let index = t.contains("<sitemapindex");
             for entry in t.split(if index { "<sitemap>" } else { "<url>" }).skip(1) {
-                let tag = |n: &str| entry.split_once(&format!("<{n}>")).and_then(|(_, r)| r.split_once("</")).map(|(v, _)| library::strip_html(v.trim().trim_start_matches("<![CDATA[").trim_end_matches("]]>")));
+                let tag = |n: &str| {
+                    entry.split_once(&format!("<{n}>")).and_then(|(_, r)| r.split_once("</")).map(|(v, _)| library::strip_html(v.trim().trim_start_matches("<![CDATA[").trim_end_matches("]]>")))
+                };
                 let Some(loc) = tag("loc") else { continue };
                 if index {
                     queue.push_back(loc);

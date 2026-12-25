@@ -24,36 +24,66 @@ fn tools() -> Value {
     let list = |d: &str| json!({"type":"array","items":{"type":"string"},"description":d});
     let tool = |name: &str, about: &str, props: Value, need: &[&str]| json!({"name":name,"description":about,"inputSchema":{"type":"object","properties":props,"required":need,"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":true}});
     json!([
-        tool("search", "Search the web and official data sources for a question. Returns passages with source, date and a link that opens at the passage.", json!({
-            "question": s("The question in plain words. Keep names, versions and years."),
-            "sites": list("Look only inside these sites or sections, e.g. postgresql.org/docs. Best when you know who publishes the answer."),
-            "classes": list("Add source types: paper, code, package, law, medicine, finance, company, statistics, place, news, security, ai, book, general."),
-            "limit": n("Most results to return. Default 6."),
-            "max_tokens": n("Rough output size. Default 2000."),
-            "since": s("Drop results dated before this day, yyyy-mm-dd.")
-        }), &["question"]),
-        tool("read", "Read up to 10 web pages or PDFs as clean markdown. With `find`, returns only the passages that match.", json!({
-            "urls": list("Web addresses."),
-            "find": s("Return only passages about this, instead of the whole page."),
-            "max_tokens": n("Rough size for each page. Default 6000."),
-            "offset": n("Start at this character, to continue a long page."),
-            "fresh": b("Ignore the cached copy."),
-            "whole": b("Keep menus and footers."),
-            "render": b("Run the page's JavaScript in the installed Chromium first. Slower.")
-        }), &["urls"]),
-        tool("map", "List the pages of a site from its sitemap and links, best match first when `filter` is given.", json!({
-            "site": s("Site or start page."), "filter": s("Words to rank by."), "limit": n("Default 100.")
-        }), &["site"]),
-        tool("crawl", "Read a section of a site page by page, politely, and keep it for later searches. Returns a list of what was read.", json!({
-            "url": s("Start page. Only pages in its folder are read."), "limit": n("Most pages. Default 20, at most 200."), "depth": n("Link steps from the start. Default 2."), "wide": b("Allow the whole host.")
-        }), &["url"]),
-        tool("extract", "Pull named fields out of one page with CSS selectors.", json!({
-            "url": s("Web address."), "fields": {"type":"object","additionalProperties":{"type":"string"},"description":"name: selector. Add @attr for an attribute and * for a list, e.g. {\"links\":\"main a@href*\"}."}
-        }), &["url", "fields"]),
+        tool(
+            "search",
+            "Search the web and official data sources for a question. Returns passages with source, date and a link that opens at the passage.",
+            json!({
+                "question": s("The question in plain words. Keep names, versions and years."),
+                "sites": list("Look only inside these sites or sections, e.g. postgresql.org/docs. Best when you know who publishes the answer."),
+                "classes": list("Add source types: paper, code, package, law, medicine, finance, company, statistics, place, news, security, ai, book, general."),
+                "limit": n("Most results to return. Default 6."),
+                "max_tokens": n("Rough output size. Default 2000."),
+                "since": s("Drop results dated before this day, yyyy-mm-dd.")
+            }),
+            &["question"]
+        ),
+        tool(
+            "read",
+            "Read up to 10 web pages or PDFs as clean markdown. With `find`, returns only the passages that match.",
+            json!({
+                "urls": list("Web addresses."),
+                "find": s("Return only passages about this, instead of the whole page."),
+                "max_tokens": n("Rough size for each page. Default 6000."),
+                "offset": n("Start at this character, to continue a long page."),
+                "fresh": b("Ignore the cached copy."),
+                "whole": b("Keep menus and footers."),
+                "render": b("Run the page's JavaScript in the installed Chromium first. Slower.")
+            }),
+            &["urls"]
+        ),
+        tool(
+            "map",
+            "List the pages of a site from its sitemap and links, best match first when `filter` is given.",
+            json!({
+                "site": s("Site or start page."), "filter": s("Words to rank by."), "limit": n("Default 100.")
+            }),
+            &["site"]
+        ),
+        tool(
+            "crawl",
+            "Read a section of a site page by page, politely, and keep it for later searches. Returns a list of what was read.",
+            json!({
+                "url": s("Start page. Only pages in its folder are read."), "limit": n("Most pages. Default 20, at most 200."), "depth": n("Link steps from the start. Default 2."), "wide": b("Allow the whole host.")
+            }),
+            &["url"]
+        ),
+        tool(
+            "extract",
+            "Pull named fields out of one page with CSS selectors.",
+            json!({
+                "url": s("Web address."), "fields": {"type":"object","additionalProperties":{"type":"string"},"description":"name: selector. Add @attr for an attribute and * for a list, e.g. {\"links\":\"main a@href*\"}."}
+            }),
+            &["url", "fields"]
+        ),
         tool("library", "Find typed data sources and how to call them. Empty `find` lists every provider.", json!({"find": s("What you need, e.g. 'company filings', or a provider name.")}), &[]),
-        tool("get", "Fetch typed records from one data source, as listed by `library`.", json!({
-            "operation": s("provider.operation"), "params": {"type":"object","additionalProperties":{"type":["string","number"]},"description":"Parameters by name."}, "limit": n("Most records. Default 10.")
-        }), &["operation"])
+        tool(
+            "get",
+            "Fetch typed records from one data source, as listed by `library`.",
+            json!({
+                "operation": s("provider.operation"), "params": {"type":"object","additionalProperties":{"type":["string","number"]},"description":"Parameters by name."}, "limit": n("Most records. Default 10.")
+            }),
+            &["operation"]
+        )
     ])
 }
 
@@ -248,7 +278,9 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
             let end = Instant::now() + Duration::from_secs(20 + limit as u64 * 3);
             let (pages, failed) = app.crawl(&url, limit, depth, a["wide"].as_bool().unwrap_or(false), end);
             if as_json {
-                return Ok(pretty(json!({"pages":pages.iter().map(|p| json!({"url":p.url,"title":p.title,"dated":p.published,"text":p.text})).collect::<Vec<_>>(),"failed":failed.iter().map(|(u,e)| refusal(app,u,e)).collect::<Vec<_>>()})));
+                return Ok(pretty(
+                    json!({"pages":pages.iter().map(|p| json!({"url":p.url,"title":p.title,"dated":p.published,"text":p.text})).collect::<Vec<_>>(),"failed":failed.iter().map(|(u,e)| refusal(app,u,e)).collect::<Vec<_>>()}),
+                ));
             }
             let list = pages.iter().map(|p| format!("{}  {} ({} characters)", p.url, p.title, p.text.chars().count())).collect::<Vec<_>>().join("\n");
             let mut out = format!("{} pages read and kept for search:\n{}\n", pages.len(), fence.wrap(&url, &list));
@@ -272,7 +304,10 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
         "library" => Ok(shelf(app, &str_of(a, "find").unwrap_or_default(), as_json)),
         "get" => {
             let name = str_of(a, "operation").or_else(|| str_of(a, "op")).ok_or("get needs an operation, for example crates.crate")?;
-            let (p, o) = name.split_once('.').and_then(|(p, o)| app.library.provider(p).and_then(|p| Some((p, p.op.iter().find(|x| x.id == o)?)))).ok_or_else(|| format!("No operation '{name}'. Use library to find one."))?;
+            let (p, o) = name
+                .split_once('.')
+                .and_then(|(p, o)| app.library.provider(p).and_then(|p| Some((p, p.op.iter().find(|x| x.id == o)?))))
+                .ok_or_else(|| format!("No operation '{name}'. Use library to find one."))?;
             let r = app.library.call(&app.net, p, o, &pairs(a, "params"), num(a, "limit", 10, 100).max(1), Instant::now() + Duration::from_secs(30)).map_err(|e| explain(app, &p.home, &e))?;
             if as_json {
                 return Ok(pretty(json!(r)));
@@ -316,7 +351,16 @@ fn shelf(app: &App, find: &str, as_json: bool) -> String {
     if q.is_empty() {
         let mut out = format!("{} providers. Call library with what you need to see the operations.\n", rows.len());
         for (_, p, ops) in rows {
-            out += &format!("{}: {} ({} operations{})\n", p.id, p.about, ops.len(), match &p.key { Some(k) if k.need => format!(", needs free key {}", k.env), _ => String::new() });
+            out += &format!(
+                "{}: {} ({} operations{})\n",
+                p.id,
+                p.about,
+                ops.len(),
+                match &p.key {
+                    Some(k) if k.need => format!(", needs free key {}", k.env),
+                    _ => String::new(),
+                }
+            );
         }
         return out.trim_end().to_string();
     }
@@ -344,7 +388,18 @@ pub fn doctor(app: &App) -> String {
     for p in &app.library.providers {
         if let Some(k) = &p.key {
             let set = std::env::var(&k.env).is_ok_and(|v| !v.is_empty());
-            out += &format!("  {}: {} {}\n", p.id, k.env, if set { "set" } else if k.need { "missing, provider off" } else { "not set, works with lower limits" });
+            out += &format!(
+                "  {}: {} {}\n",
+                p.id,
+                k.env,
+                if set {
+                    "set"
+                } else if k.need {
+                    "missing, provider off"
+                } else {
+                    "not set, works with lower limits"
+                }
+            );
         }
     }
     for x in &app.library.problems {
@@ -479,7 +534,6 @@ fn answer(m: &Value) -> Value {
         _ => json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not found"}}),
     }
 }
-
 
 #[cfg(test)]
 mod tests {
