@@ -131,6 +131,14 @@ pub fn entities(q: &str) -> Vec<String> {
     out
 }
 
+/// Names that end in a model number, as "word number": "iphone 18" from "iPhone 18 Pro".
+/// Years are left out, since pages write them apart from the name.
+fn models(names: &[String]) -> Vec<String> {
+    let year = |w: &str| w.len() == 4 && (w.starts_with("19") || w.starts_with("20"));
+    let number = |w: &str| w.starts_with(|c: char| c.is_ascii_digit()) && w.len() <= 5 && !year(w);
+    names.iter().flat_map(|n| text::words(n).windows(2).filter(|w| number(&w[1]) && !number(&w[0])).map(|w| w.join(" ")).collect::<Vec<_>>()).collect()
+}
+
 /// The question's content words as typed, for keyword APIs.
 fn keywords(q: &str) -> Vec<String> {
     let mut seen = HashSet::new();
@@ -332,7 +340,10 @@ impl App {
                             None => continue,
                         },
                         // Any of the words, best fit first. A long question asked whole matches nothing.
-                        "or" => keys.iter().take(12).cloned().collect::<Vec<_>>().join(" OR "),
+                        "or" => {
+                            let whole = names.iter().filter(|n| n.contains(' ')).map(|n| format!("\"{}\"", text::words(n).join(" ")));
+                            whole.chain(keys.iter().take(12).cloned()).collect::<Vec<_>>().join(" OR ")
+                        }
                         "few" if keys.len() > 3 => few.clone(),
                         _ => keys.join(" "),
                     };
@@ -582,7 +593,16 @@ impl App {
         let top = bm.iter().copied().fold(0.01, f32::max);
         // A question about a named thing is not answered by a page that never names it.
         let tokens: Vec<Vec<String>> = names.iter().map(|n| text::terms(n)).filter(|t| !t.is_empty()).collect();
+        let models = models(names);
         let on_subject = |f: &Found, cover: f32| {
+            // An iPhone 13 says nothing about an iPhone 18.
+            if !models.is_empty() {
+                let all = f.passages.iter().map(|p| format!("{} {} ", p.heading, p.text)).collect::<String>();
+                let said = format!(" {} ", text::words(&format!("{} {} {all}", f.title, f.url.replace(['/', '-', '_', '.'], " "))).join(" "));
+                if !models.iter().any(|m| said.contains(&format!(" {m} "))) {
+                    return false;
+                }
+            }
             if tokens.is_empty() {
                 return true;
             }
@@ -710,6 +730,13 @@ mod tests {
         assert_eq!(entities("Who won the 2026 Nobel Prize in Chemistry?"), ["Nobel Prize", "Chemistry"]);
         assert_eq!(entities("Does the Bureau of Labor Statistics publish it?"), ["Bureau of Labor Statistics"]);
         assert_eq!(entities("GeForce RTX 5060 Ti in watts"), ["GeForce RTX 5060 Ti"]);
+    }
+    #[test]
+    fn model_numbers_must_match() {
+        let of = |q: &str| models(&entities(q));
+        assert_eq!(of("How much does the iPhone 18 Pro weigh?"), ["iphone 18"]);
+        assert_eq!(of("Nintendo Switch 2 console battery"), ["switch 2"]);
+        assert!(of("Who won the Booker Prize 2026?").is_empty() && of("What is Rust?").is_empty());
     }
     #[test]
     fn check_links_point_at_text() {
