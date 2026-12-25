@@ -1,0 +1,22 @@
+title = "Nobel Prize"
+about = "Every Nobel laureate and the reason for the award."
+home = "https://www.nobelprize.org"
+licence = "CC0"
+terms = "https://www.nobelprize.org/about/terms-of-use-for-api-nobelprize-org-and-data-nobelprize-org/"
+rate_ms = 500
+
+[[op]]
+id = "prizes"
+about = "The Nobel Prizes of one year, all fields."
+params.year = { about = "Year." }
+url = "https://api.nobelprize.org/2.1/nobelPrizes?nobelPrizeYear={year}"
+items = "nobelPrizes"
+title = "{categoryFullName.en} {awardYear}: {laureates.*.knownName.en}{laureates.*.orgName.en}"
+link = "https://www.nobelprize.org/prizes/{category.en|lower|slug}/{awardYear}/summary/"
+text = "{categoryFullName.en} {awardYear}, awarded to {laureates.*.knownName.en}{laureates.*.orgName.en}: {laureates.0.motivation.en}."
+date = "{dateAwarded}"
+fields = { laureates = "laureates.*.knownName.en", amount_sek = "prizeAmount" }
+triggers = ["(?i)\\bnobel\\b.*?\\b(?P<year>(?:19|20)\\d\\d)\\b", "(?i)\\b(?P<year>(?:19|20)\\d\\d)\\b.{0,20}\\bnobel\\b"]
+direct = true
+sample = { year = "1903" }
+expect = "Curie"

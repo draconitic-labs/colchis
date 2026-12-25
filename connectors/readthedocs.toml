@@ -1,0 +1,19 @@
+title = "Read the Docs"
+about = "Documentation of open-source projects."
+home = "https://about.readthedocs.com"
+licence = "Each project's own licence"
+terms = "https://docs.readthedocs.com/platform/stable/server-side-search/api.html"
+rate_ms = 1000
+
+[[op]]
+id = "search"
+about = "Search the documentation of one project hosted on Read the Docs."
+params.project = { about = "Project slug, such as requests." }
+params.q = { about = "Words." }
+url = "https://app.readthedocs.org/api/v3/search/?q=project:{project}+{q}&page_size={limit}"
+items = "results"
+title = "{title}"
+link = "{domain}{path}"
+text = "{blocks.*.content|max:1200}"
+sample = { project = "requests", q = "timeout" }
+expect = "(?i)timeout"

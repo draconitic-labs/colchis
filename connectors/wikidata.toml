@@ -1,0 +1,33 @@
+title = "Wikidata"
+about = "Facts and official websites of named things."
+home = "https://www.wikidata.org"
+licence = "CC0"
+terms = "https://wikitech.wikimedia.org/wiki/Robot_policy"
+rate_ms = 250
+
+[[op]]
+id = "website"
+about = "The official website of a company, project, place or person."
+params.q = { about = "Name." }
+steps = [{ url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search={q}&language=en&format=json&limit=1", set = { id = "{search.0.id}", label = "{search.0.label}", what = "{search.0.description|or:item}" } }]
+url = "https://www.wikidata.org/w/api.php?action=wbgetclaims&entity={id}&property=P856&format=json"
+items = "claims.P856"
+title = "{label}: {what}"
+link = "{mainsnak.datavalue.value}"
+fields = { website = "mainsnak.datavalue.value", rank = "rank" }
+ttl_h = 720
+sample = { q = "Costco" }
+expect = "costco\\.com"
+
+[[op]]
+id = "entity"
+about = "Find a thing by name: its identifier and one-line description."
+params.q = { about = "Name." }
+url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search={q}&language=en&format=json&limit={limit}"
+items = "search"
+title = "{label}"
+link = "https:{url}"
+text = "{description}"
+fields = { id = "id" }
+sample = { q = "Medea" }
+expect = "Q[0-9]+"

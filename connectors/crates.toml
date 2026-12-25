@@ -1,0 +1,45 @@
+title = "crates.io"
+about = "Rust packages."
+home = "https://crates.io"
+licence = "Public metadata"
+terms = "https://crates.io/data-access"
+rate_ms = 1000
+
+[[op]]
+id = "crate"
+about = "One crate: newest versions, dates, downloads, links."
+params.name = { about = "Crate name." }
+url = "https://crates.io/api/v1/crates/{name}"
+items = "crate"
+title = "{name} {max_stable_version}"
+link = "https://crates.io/crates/{name}"
+text = "{description}. Latest stable version of the {name} crate: {max_stable_version}. Newest version: {newest_version}."
+date = "{updated_at}"
+fields = { latest_stable = "max_stable_version", newest = "newest_version", updated = "updated_at", downloads = "downloads", recent_downloads = "recent_downloads", repository = "repository", documentation = "documentation", homepage = "homepage" }
+triggers = ["(?i)\\b(?P<name>[a-z][a-z0-9_-]+) (?:rust )?crate\\b", "(?i)\\bcrate (?:named |called )?(?P<name>[a-z][a-z0-9_-]+)"]
+ttl_h = 1
+direct = true
+sample = { name = "tokio" }
+expect = "latest_stable"
+
+[[op]]
+id = "search"
+about = "Find crates by purpose."
+params.q = { about = "Words." }
+url = "https://crates.io/api/v1/crates?q={q}&per_page={limit}"
+items = "crates"
+title = "{name} {max_stable_version}"
+link = "https://crates.io/crates/{name}"
+text = "{description}"
+date = "{updated_at}"
+fields = { downloads = "downloads", repository = "repository" }
+classes = ["rust"]
+direct = true
+weight = 0.6
+sample = { q = "html parser" }
+expect = "html"
+
+[[read]]
+match = "^https?://crates\\.io/crates/([A-Za-z0-9_-]+)"
+op = "crate"
+set = { name = "{1}" }

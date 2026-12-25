@@ -1,0 +1,45 @@
+title = "Crossref"
+about = "Metadata for 170 million scholarly works with DOIs."
+home = "https://www.crossref.org"
+licence = "Facts, free to reuse"
+terms = "https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/"
+rate_ms = 1000
+
+[[op]]
+id = "works"
+about = "Find papers, books and datasets by title, author or topic."
+params.q = { about = "Title, authors or topic." }
+url = "https://api.crossref.org/works?query.bibliographic={q}&rows={limit}&select=DOI,title,author,container-title,published,abstract,is-referenced-by-count,type,URL"
+items = "message.items"
+title = "{title}"
+link = "https://doi.org/{DOI}"
+text = "{abstract|html|max:900}"
+date = "{published.date-parts.0.0}-{published.date-parts.0.1|or:1|pad:2}-{published.date-parts.0.2|or:1|pad:2}"
+fields = { doi = "DOI", authors = "author.*.family", venue = "container-title.0", cited_by = "is-referenced-by-count", type = "type" }
+classes = ["paper", "medicine"]
+direct = true
+weight = 0.8
+sample = { q = "Highly accurate protein structure prediction with AlphaFold" }
+expect = "s41586-021-03819-2"
+
+[[op]]
+id = "work"
+about = "One work by DOI."
+params.doi = { about = "DOI such as 10.1038/s41586-021-03819-2." }
+url = "https://api.crossref.org/works/{doi}"
+items = "message"
+title = "{title}"
+link = "https://doi.org/{DOI}"
+text = "{abstract|html}"
+date = "{published.date-parts.0.0}-{published.date-parts.0.1|or:1|pad:2}-{published.date-parts.0.2|or:1|pad:2}"
+fields = { doi = "DOI", authors = "author.*.family", venue = "container-title.0", cited_by = "is-referenced-by-count", type = "type", publisher = "publisher" }
+triggers = ["(?i)\\b(?P<doi>10\\.\\d{4,9}/[^\\s\"<>?#]+[^\\s\"<>?#.,;)])"]
+direct = true
+ttl_h = 168
+sample = { doi = "10.1038/nature17946" }
+expect = "Komor"
+
+[[read]]
+match = "^https?://(?:dx\\.)?doi\\.org/(10\\..+)$"
+op = "work"
+set = { doi = "{1}" }

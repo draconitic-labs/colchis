@@ -1,0 +1,22 @@
+title = "Europe PMC"
+about = "Life-science papers with abstracts, and open full text."
+home = "https://europepmc.org"
+licence = "Abstracts free to read; full text under each paper's licence"
+terms = "https://www.ebi.ac.uk/about/terms-of-use/"
+rate_ms = 500
+
+[[op]]
+id = "search"
+about = "Find biomedical papers and preprints by topic, with abstracts."
+params.q = { about = "Topic. Supports fields such as AUTH: and JOURNAL:." }
+url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={q}&format=json&pageSize={limit}&resultType=core"
+items = "resultList.result"
+title = "{title|html}"
+link = "https://europepmc.org/article/{source}/{id}"
+text = "{abstractText|html}"
+date = "{firstPublicationDate}"
+fields = { authors = "authorString", journal = "journalInfo.journal.title", doi = "doi", pmid = "pmid", pmcid = "pmcid", cited_by = "citedByCount", open = "isOpenAccess" }
+classes = ["medicine"]
+direct = true
+sample = { q = "semaglutide STEP 1 once-weekly overweight obesity" }
+expect = "14\\.9"

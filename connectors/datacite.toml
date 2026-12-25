@@ -1,0 +1,22 @@
+title = "DataCite"
+about = "Research datasets, software and theses with DOIs."
+home = "https://datacite.org"
+licence = "CC0"
+terms = "https://support.datacite.org/docs/api"
+rate_ms = 1000
+
+[[op]]
+id = "search"
+about = "Find research datasets and software."
+params.q = { about = "Topic or title." }
+url = "https://api.datacite.org/dois?query={q}&page[size]={limit}&sort=relevance"
+items = "data"
+title = "{attributes.titles.0.title}"
+link = "https://doi.org/{attributes.doi}"
+text = "{attributes.descriptions.0.description|html|max:700}"
+date = "{attributes.updated}"
+fields = { doi = "attributes.doi", creators = "attributes.creators.*.name", year = "attributes.publicationYear", type = "attributes.types.resourceTypeGeneral", publisher = "attributes.publisher" }
+classes = ["dataset"]
+direct = true
+sample = { q = "arctic sea ice extent" }
+expect = "(?i)sea ice"

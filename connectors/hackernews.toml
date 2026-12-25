@@ -1,0 +1,41 @@
+title = "Hacker News"
+about = "Links and discussion about technology, through Algolia's public search."
+home = "https://news.ycombinator.com"
+licence = "Public posts, each owned by its author"
+terms = "https://hn.algolia.com/api"
+rate_ms = 400
+
+[[op]]
+id = "stories"
+about = "Find submitted links by title. A good index of notable technical pages."
+params.q = { about = "Words from the title." }
+url = "https://hn.algolia.com/api/v1/search?query={q}&tags=story&hitsPerPage={limit}"
+items = "hits"
+title = "{title}"
+link = "{url}"
+text = "{story_text|html|max:600}"
+date = "{created_at}"
+fields = { points = "points", comments = "num_comments", discussion = "objectID" }
+classes = ["tech", "code", "news", "product", "ai"]
+weight = 0.7
+sample = { q = "common crawl" }
+expect = "(?i)common crawl"
+
+[[op]]
+id = "item"
+about = "One story or comment with its replies."
+params.id = { about = "Item number." }
+url = "https://hn.algolia.com/api/v1/items/{id}"
+items = ""
+title = "{title}"
+link = "https://news.ycombinator.com/item?id={id}"
+text = "{text|html}\n{children.*.text|html|max:12000}"
+date = "{created_at}"
+fields = { points = "points", link = "url", author = "author" }
+sample = { id = "8863" }
+expect = "(?i)dropbox"
+
+[[read]]
+match = "^https?://news\\.ycombinator\\.com/item\\?id=(\\d+)"
+op = "item"
+set = { id = "{1}" }

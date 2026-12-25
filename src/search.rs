@@ -1,0 +1,499 @@
+//! Answering a question: pick sources, ask them together, open the best pages, keep the passages
+//! that answer, and say where each came from.
+use crate::library::{self, Op, Provider};
+use crate::net::Refusal;
+use crate::read::{ReadOpts, tidy_url};
+use crate::{App, text};
+use serde::Serialize;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Clone)]
+pub struct SearchOpts {
+    pub limit: usize,
+    /// Only look inside these sites, for example "postgresql.org/docs".
+    pub sites: Vec<String>,
+    /// Extra source classes to use, such as "paper" or "law".
+    pub classes: Vec<String>,
+    pub max_tokens: usize,
+    pub seconds: u64,
+    /// Only results dated on or after this day (yyyy-mm-dd). Undated results are kept and marked.
+    pub since: Option<String>,
+}
+impl Default for SearchOpts {
+    fn default() -> Self {
+        SearchOpts { limit: 6, sites: vec![], classes: vec![], max_tokens: 2000, seconds: 15, since: None }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Hit {
+    pub title: String,
+    pub url: String,
+    pub date: Option<String>,
+    /// Which sources led here.
+    pub via: Vec<String>,
+    /// "official" for the publisher's own site or API, otherwise empty.
+    pub standing: String,
+    pub passages: Vec<HitText>,
+    #[serde(skip)]
+    pub score: f32,
+}
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct HitText {
+    pub heading: String,
+    pub text: String,
+    /// Opens the page at this passage in a browser.
+    pub check: String,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct Miss {
+    pub what: String,
+    pub code: String,
+    pub why: String,
+    pub advice: Option<String>,
+}
+#[derive(Debug, Default, Serialize)]
+pub struct Report {
+    pub hits: Vec<Hit>,
+    pub misses: Vec<Miss>,
+    pub asked: Vec<String>,
+    /// Share of the question's words found in the best result, 0 to 1. Low means: rephrase.
+    pub coverage: f32,
+    pub millis: u128,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Found {
+    title: String,
+    url: String,
+    snippet: String,
+    date: Option<String>,
+    via: Vec<String>,
+    prior: f32,
+    /// The snippet is the record itself, so the page need not be opened.
+    direct: bool,
+    official: bool,
+    passages: Vec<text::Passage>,
+    opened: bool,
+    /// Links worth following from an opened official page.
+    next: Vec<(String, String)>,
+}
+
+/// Runs of capitalised words or identifiers: the names in a question.
+pub fn entities(q: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let mut run: Vec<&str> = vec![];
+    let mut link: Option<&str> = None;
+    let flush = |run: &mut Vec<&str>, out: &mut Vec<String>| {
+        if !run.is_empty() {
+            let s = run.join(" ");
+            let s = s.strip_suffix("'s").unwrap_or(&s).to_string();
+            if s.len() > 1 && !out.contains(&s) {
+                out.push(s);
+            }
+            run.clear();
+        }
+    };
+    for w in q.split_whitespace() {
+        let core = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '+' && c != '#');
+        let low = core.to_lowercase();
+        let name = core.chars().any(|c| c.is_uppercase()) && !(run.is_empty() && text::is_stop(&low));
+        let number = !run.is_empty() && core.starts_with(|c: char| c.is_ascii_digit());
+        if name || number {
+            if let Some(l) = link.take() {
+                run.push(l);
+            }
+            run.push(core);
+            if w.ends_with([',', ';', ':', '?', ')', '.']) {
+                flush(&mut run, &mut out);
+            }
+        } else if !run.is_empty() && link.is_none() && matches!(low.as_str(), "of" | "the" | "for") {
+            link = Some(core);
+        } else {
+            link = None;
+            flush(&mut run, &mut out);
+        }
+    }
+    flush(&mut run, &mut out);
+    out
+}
+
+/// The question's content words as typed, for keyword APIs.
+fn keywords(q: &str) -> Vec<String> {
+    let mut seen = HashSet::new();
+    text::words(q).into_iter().filter(|w| !text::is_stop(w) && seen.insert(w.clone())).collect()
+}
+
+fn check_link(url: &str, passage: &str) -> String {
+    let line = passage.lines().map(|l| l.trim_start_matches(['-', '#', '|', ' ', '>', '*', '…'])).find(|l| l.split_whitespace().count() >= 3).unwrap_or("");
+    let words: Vec<&str> = line.split_whitespace().take(6).take_while(|w| !w.contains(['`', '|', '['])).collect();
+    if words.len() < 3 {
+        return url.to_string();
+    }
+    format!("{url}#:~:text={}", library::encode(words.join(" ").trim_end_matches(['.', ',', ';', ':'])).replace('-', "%2D"))
+}
+
+type Job = Box<dyn FnOnce() -> Vec<Out> + Send>;
+enum Out {
+    Found(Vec<Found>),
+    Miss(Miss),
+    Asked(String),
+}
+
+/// Run jobs together and collect what arrives before the deadline. Late work still fills the cache.
+fn gather(jobs: Vec<Job>, deadline: Instant) -> Vec<Out> {
+    let (tx, rx) = mpsc::channel();
+    let mut left = jobs.len();
+    for job in jobs {
+        let tx = tx.clone();
+        let spawned = std::thread::Builder::new().stack_size(4 << 20).spawn(move || {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).unwrap_or_default();
+            let _ = tx.send(r);
+        });
+        if spawned.is_err() {
+            left -= 1;
+        }
+    }
+    let mut out = vec![];
+    while left > 0 {
+        match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(r) => out.extend(r),
+            Err(_) => break,
+        }
+        left -= 1;
+    }
+    out
+}
+
+impl App {
+    fn miss(&self, what: &str, url: &str, e: &Refusal) -> Miss {
+        Miss { what: what.into(), code: e.code().into(), why: e.to_string(), advice: self.advice(url, e) }
+    }
+
+    fn ask(&self, p: &Provider, o: &Op, vars: &BTreeMap<String, String>, prior: f32, deadline: Instant) -> Vec<Out> {
+        let name = format!("{}.{}", p.id, o.id);
+        match self.library.call(&self.net, p, o, vars, 8, deadline) {
+            Ok(a) => {
+                let found = a
+                    .records
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(_, r)| !r.url.is_empty() || o.direct)
+                    .map(|(i, r)| Found {
+                        snippet: if o.direct { library::render(&r) } else { r.text.clone() },
+                        title: r.title,
+                        url: if r.url.is_empty() { a.request.clone() } else { tidy_url(&r.url) },
+                        date: r.date,
+                        via: vec![name.clone()],
+                        prior: prior * o.weight.unwrap_or(1.0) / (1.0 + i as f32 * 0.25),
+                        direct: o.direct,
+                        official: o.direct,
+                        ..Default::default()
+                    })
+                    .collect();
+                vec![Out::Asked(name), Out::Found(found)]
+            }
+            // An empty answer to a guess is not worth reporting; a refusal is.
+            Err(Refusal::Missing(..)) => vec![Out::Asked(name)],
+            Err(e) => vec![Out::Miss(self.miss(&name, &p.home, &e))],
+        }
+    }
+
+    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, name: String, prior: f32, deadline: Instant) -> Job {
+        let app = self.clone();
+        Box::new(move || match app.seek(&hubs, &terms, 5, deadline) {
+            Ok(links) => {
+                let found = links.into_iter().map(|(url, title, s)| Found { url, title, via: vec![name.clone()], prior: prior * (0.3 + s), official: true, ..Default::default() }).collect();
+                vec![Out::Asked(name), Out::Found(found)]
+            }
+            Err((url, e)) => vec![Out::Miss(app.miss(&url, &url, &e))],
+        })
+    }
+
+    pub fn search(self: &Arc<Self>, question: &str, o: &SearchOpts) -> Report {
+        let begun = Instant::now();
+        let question: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(600).collect();
+        let end = begun + Duration::from_secs(o.seconds.clamp(3, 60));
+        let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * 0.45);
+        let q = text::terms(&question);
+        let keys = keywords(&question);
+        let names = entities(&question);
+        let mut classes = self.atlas.classes(&question);
+        classes.extend(o.classes.iter().cloned());
+        let fresh = classes.iter().any(|c| c == "fresh" || c == "news");
+        let mut jobs: Vec<Job> = vec![];
+
+        if o.sites.is_empty() {
+            let mut used = HashSet::new();
+            for (p, op, vars) in self.library.triggered(&question) {
+                used.insert((p.id.clone(), op.id.clone()));
+                let (app, p, op) = (self.clone(), p.clone(), op.clone());
+                jobs.push(Box::new(move || app.ask(&p, &op, &vars, 1.3, end)));
+            }
+            for p in self.library.providers.iter().filter(|p| self.library.ready(p)) {
+                for op in p.op.iter().filter(|op| op.classes.iter().any(|c| c == "any" || classes.contains(c))) {
+                    if used.contains(&(p.id.clone(), op.id.clone())) {
+                        continue;
+                    }
+                    let main = if op.params.contains_key("q") { "q" } else { continue };
+                    let say = match op.ask.as_str() {
+                        "raw" => question.clone(),
+                        "entity" => match names.iter().max_by_key(|n| n.len()) {
+                            Some(n) => n.clone(),
+                            None => continue,
+                        },
+                        _ => keys.join(" "),
+                    };
+                    if say.is_empty() {
+                        continue;
+                    }
+                    let retry = (op.ask.is_empty() || op.ask == "terms") && keys.len() > 3;
+                    let mut few = keys.clone();
+                    few.sort_by(|a, b| text::weight(b).total_cmp(&text::weight(a)));
+                    few.truncate(3);
+                    let few = keys.iter().filter(|k| few.contains(k)).cloned().collect::<Vec<_>>().join(" ");
+                    let (app, p, op) = (self.clone(), p.clone(), op.clone());
+                    jobs.push(Box::new(move || {
+                        let vars = |s: &str| BTreeMap::from([(main.to_string(), s.to_string())]);
+                        let out = app.ask(&p, &op, &vars(&say), 1.0, first);
+                        if retry && matches!(out.as_slice(), [Out::Asked(_), Out::Found(f)] if f.is_empty()) {
+                            return app.ask(&p, &op, &vars(&few), 0.7, first);
+                        }
+                        out
+                    }));
+                }
+            }
+            for s in self.atlas.sites(&question).into_iter().take(4) {
+                let name = format!("site:{}", s.names[0].replace('\\', ""));
+                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), name, 1.0, first));
+            }
+            // Wikidata knows the official website of most named things.
+            if let Some((p, op)) = self.library.provider("wikidata").and_then(|p| Some((p.clone(), p.op.iter().find(|o| o.id == "website")?.clone()))) {
+                for n in names.iter().filter(|n| n.len() > 2).take(2) {
+                    let (app, p, op, terms, n) = (self.clone(), p.clone(), op.clone(), q.clone(), n.clone());
+                    jobs.push(Box::new(move || {
+                        let vars = BTreeMap::from([("q".to_string(), n.clone())]);
+                        let Ok(a) = app.library.call(&app.net, &p, &op, &vars, 1, first) else { return vec![] };
+                        let Some(site) = a.records.first().map(|r| r.url.clone()).filter(|u| u.starts_with("http")) else { return vec![] };
+                        app.seek_job(vec![site], terms, format!("website of {n}"), 0.8, first)()
+                    }));
+                }
+            }
+            let (app, terms) = (self.clone(), q.clone());
+            jobs.push(Box::new(move || {
+                let any = terms.iter().map(|t| format!("\"{}\"", t.replace('"', ""))).collect::<Vec<_>>().join(" OR ");
+                let found = app.net.store.search(&any, 8).into_iter().enumerate().map(|(i, (url, title, snippet, date, _))| Found { official: app.atlas.known(&url), url, title, snippet, date, via: vec!["read before".into()], prior: 0.8 / (1.0 + i as f32 * 0.25), ..Default::default() }).collect();
+                vec![Out::Asked("read before".into()), Out::Found(found)]
+            }));
+        } else {
+            for s in &o.sites {
+                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), format!("site:{s}"), 1.0, first));
+            }
+        }
+
+        let mut report = Report::default();
+        let mut pool: Vec<Found> = vec![];
+        let mut place: HashMap<String, usize> = HashMap::new();
+        let mut take = |outs: Vec<Out>, pool: &mut Vec<Found>, report: &mut Report| {
+            for out in outs {
+                match out {
+                    Out::Asked(a) => report.asked.push(a),
+                    Out::Miss(m) => {
+                        if !report.misses.iter().any(|x| x.what == m.what) {
+                            report.misses.push(m);
+                        }
+                    }
+                    Out::Found(list) => {
+                        for f in list {
+                            let key = f.url.trim_end_matches('/').replacen("http://", "https://", 1).replacen("://www.", "://", 1) + if f.direct { &f.title } else { "" };
+                            match place.get(&key) {
+                                Some(&i) => {
+                                    let old: &mut Found = &mut pool[i];
+                                    old.prior = old.prior.max(f.prior) + 0.15;
+                                    old.official |= f.official;
+                                    old.date = old.date.take().or(f.date);
+                                    if f.snippet.len() > old.snippet.len() {
+                                        old.snippet = f.snippet;
+                                    }
+                                    if old.title.is_empty() {
+                                        old.title = f.title;
+                                    }
+                                    for v in f.via {
+                                        if !old.via.contains(&v) {
+                                            old.via.push(v);
+                                        }
+                                    }
+                                }
+                                None => {
+                                    place.insert(key, pool.len());
+                                    pool.push(f);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        take(gather(jobs, first + Duration::from_millis(300)), &mut pool, &mut report);
+
+        // Open the most promising pages, look at what they say, then follow their best links once.
+        let guess = |f: &Found| f.prior * 0.5 + text::coverage(&q, &format!("{} {} {}", f.title, f.snippet, f.url.replace(['/', '-', '_', '.'], " "))) + if f.official { 0.25 } else { 0.0 };
+        for round in 0..2 {
+            let now = Instant::now();
+            if now + Duration::from_secs(1) > end {
+                break;
+            }
+            let done = pool.iter().filter(|f| f.opened || f.direct).map(|f| self.quality(f, &q)).fold(0.0, f32::max);
+            if round == 1 && done > 0.92 {
+                break;
+            }
+            let mut order: Vec<usize> = (0..pool.len()).filter(|i| !pool[*i].opened && !pool[*i].direct).collect();
+            order.sort_by(|a, b| guess(&pool[*b]).total_cmp(&guess(&pool[*a])));
+            let (mut hosts, mut jobs): (HashMap<String, usize>, Vec<Job>) = (HashMap::new(), vec![]);
+            for i in order {
+                let host = url::Url::parse(&pool[i].url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
+                let n = hosts.entry(host).or_default();
+                if *n >= 3 || jobs.len() >= if round == 0 { 9 } else { 5 } {
+                    continue;
+                }
+                *n += 1;
+                pool[i].opened = true;
+                let (app, f, q) = (self.clone(), pool[i].clone(), q.clone());
+                let max_age = if fresh { 3600 } else { 7 * 86_400 };
+                jobs.push(Box::new(move || {
+                    match app.read(&f.url, &ReadOpts { max_age, whole: false, deadline: end }) {
+                        Ok(p) => {
+                            let passages = text::best(&p.text, &p.title, &q, 4);
+                            let next = if f.official {
+                                let mut l: Vec<_> = p.links.iter().map(|(u, t)| (text::coverage(&q, &format!("{t} {}", u.replace(['/', '-', '_', '.'], " "))), u, t)).filter(|x| x.0 > 0.45).collect();
+                                l.sort_by(|a, b| b.0.total_cmp(&a.0));
+                                l.into_iter().take(3).map(|(_, u, t)| (u.clone(), t.clone())).collect()
+                            } else {
+                                vec![]
+                            };
+                            let title = if p.title.is_empty() { f.title.clone() } else { p.title };
+                            vec![Out::Found(vec![Found { title, date: p.published.or(f.date.clone()), passages, next, snippet: if p.note.is_some() { f.snippet.clone() } else { String::new() }, ..f }])]
+                        }
+                        Err(e) => vec![Out::Miss(app.miss(&f.url, &f.url, &e))],
+                    }
+                }));
+            }
+            let stop = if round == 0 { now + (end - now).mul_f32(0.6) } else { end };
+            let outs = gather(jobs, stop);
+            let mut fresh_links = vec![];
+            for out in outs {
+                match out {
+                    Out::Found(list) => {
+                        for f in list {
+                            if let Some(old) = pool.iter_mut().find(|p| p.url == f.url && !p.direct) {
+                                fresh_links.extend(f.next.iter().map(|(u, t)| Found { url: tidy_url(u), title: t.clone(), via: vec![format!("link from {}", f.url)], prior: 0.6, official: true, ..Default::default() }));
+                                let snippet = if f.passages.is_empty() { old.snippet.clone() } else { f.snippet.clone() };
+                                *old = Found { via: old.via.clone(), snippet, ..f };
+                            }
+                        }
+                    }
+                    other => take(vec![other], &mut pool, &mut report),
+                }
+            }
+            take(vec![Out::Found(fresh_links)], &mut pool, &mut report);
+        }
+
+        self.finish(&mut report, pool, &q, o);
+        report.millis = begun.elapsed().as_millis();
+        report
+    }
+
+    /// How well what we hold about a source covers the question.
+    fn quality(&self, f: &Found, q: &[String]) -> f32 {
+        let body = f.passages.iter().take(2).map(|p| format!("{} {}", p.heading, p.text)).collect::<String>();
+        text::coverage(q, &format!("{} {} {body}", f.title, f.snippet))
+    }
+
+    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], o: &SearchOpts) {
+        if let Some(since) = &o.since {
+            pool.retain(|f| f.date.as_ref().is_none_or(|d| d >= since));
+        }
+        pool.retain(|f| f.direct || !f.passages.is_empty() || f.snippet.len() > 40);
+        for f in &mut pool {
+            if f.passages.is_empty() {
+                f.passages = text::best(&f.snippet, &f.title, q, 2);
+                if f.passages.is_empty() {
+                    f.passages = text::split(&f.snippet, 700).into_iter().take(1).collect();
+                }
+            }
+        }
+        let bodies: Vec<String> = pool.iter().map(|f| format!("{} {}", f.title, f.passages.iter().take(2).map(|p| format!("{} {}", p.heading, p.text)).collect::<Vec<_>>().join(" "))).collect();
+        let bm = text::bm25(q, &bodies);
+        let top = bm.iter().copied().fold(0.01, f32::max);
+        let mut hits: Vec<Hit> = pool
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let cover = text::coverage(q, &bodies[i]);
+                let score = cover + 0.5 * bm[i] / top + 0.3 * f.prior.min(1.6) + if f.official { 0.2 } else { 0.0 } + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 };
+                Hit { title: f.title.clone(), url: f.url.clone(), date: f.date.clone(), via: f.via.clone(), standing: if f.official { "official".into() } else { String::new() }, score, ..Default::default() }
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..hits.len()).collect();
+        order.sort_by(|a, b| hits[*b].score.total_cmp(&hits[*a].score));
+        report.coverage = order.first().map_or(0.0, |i| text::coverage(q, &bodies[*i]));
+        // Fill the token budget from the top, skipping passages already shown.
+        let mut budget = o.max_tokens.max(200);
+        let mut shown: Vec<HashSet<String>> = vec![];
+        let mut hosts: HashMap<String, usize> = HashMap::new();
+        for i in order {
+            if report.hits.len() >= o.limit || budget < 60 {
+                break;
+            }
+            let host = url::Url::parse(&hits[i].url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
+            let n = hosts.entry(host).or_default();
+            if *n >= 3 && o.sites.is_empty() {
+                continue;
+            }
+            let (many, size) = if report.hits.len() < 2 { (3, 750) } else { (2, 450) };
+            for p in pool[i].passages.iter().take(many) {
+                let t = text::plain(&text::focus(&p.text, q, size));
+                let bag: HashSet<String> = text::words(&t).into_iter().collect();
+                if shown.iter().any(|s| bag.intersection(s).count() as f32 > 0.85 * bag.len() as f32) {
+                    continue;
+                }
+                let cost = text::tokens(&t) + text::tokens(&p.heading) + 10;
+                if cost > budget {
+                    continue;
+                }
+                budget -= cost;
+                let check = if pool[i].direct { hits[i].url.clone() } else { check_link(&hits[i].url, &t) };
+                hits[i].passages.push(HitText { heading: p.heading.clone(), text: t, check });
+                shown.push(bag);
+            }
+            if !hits[i].passages.is_empty() {
+                *n += 1;
+                budget = budget.saturating_sub(40);
+                report.hits.push(std::mem::take(&mut hits[i]));
+            }
+        }
+        // Say no more about failures than helps: the ones that hit likely sources.
+        report.misses.sort_by_key(|m| m.code != "robots_disallow" && m.code != "site_refused");
+        report.misses.truncate(5);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn finds_names() {
+        assert_eq!(entities("What is the latest release of Ollama?"), ["Ollama"]);
+        assert_eq!(entities("How long does Costco give you to return electronics?"), ["Costco"]);
+        assert_eq!(entities("Who won the 2026 Nobel Prize in Chemistry?"), ["Nobel Prize", "Chemistry"]);
+        assert_eq!(entities("Does the Bureau of Labor Statistics publish it?"), ["Bureau of Labor Statistics"]);
+        assert_eq!(entities("GeForce RTX 5060 Ti in watts"), ["GeForce RTX 5060 Ti"]);
+    }
+    #[test]
+    fn check_links_point_at_text() {
+        assert_eq!(check_link("https://e.com/a", "- The dragon never slept at all, ever."), "https://e.com/a#:~:text=The%20dragon%20never%20slept%20at%20all");
+        assert_eq!(check_link("https://e.com/a", "`x`"), "https://e.com/a");
+    }
+}

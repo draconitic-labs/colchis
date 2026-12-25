@@ -1,0 +1,47 @@
+title = "US Treasury Fiscal Data"
+about = "US federal debt, interest rates and exchange rates."
+home = "https://fiscaldata.treasury.gov"
+licence = "Public domain"
+terms = "https://fiscaldata.treasury.gov/api-documentation/"
+rate_ms = 500
+
+[[op]]
+id = "debt"
+about = "Total US public debt to the penny, newest first."
+url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]={limit}"
+items = "data"
+title = "US public debt on {record_date}: ${tot_pub_debt_out_amt}"
+link = "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/"
+text = "Total US public debt outstanding on {record_date}: ${tot_pub_debt_out_amt}. Held by the public: ${debt_held_public_amt}."
+date = "{record_date}"
+fields = { total = "tot_pub_debt_out_amt", public = "debt_held_public_amt", date = "record_date" }
+triggers = ["(?i)\\b(?:national|public|federal|us|u\\.s\\.|treasury) debt\\b"]
+direct = true
+ttl_h = 6
+expect = "total"
+
+[[op]]
+id = "rates"
+about = "Average interest rates on US Treasury securities, newest first."
+url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page[size]={limit}"
+items = "data"
+title = "{security_desc}, {record_date}: {avg_interest_rate_amt}%"
+link = "https://fiscaldata.treasury.gov/datasets/average-interest-rates-treasury-securities/"
+date = "{record_date}"
+fields = { security = "security_desc", percent = "avg_interest_rate_amt" }
+direct = true
+expect = "percent"
+
+[[op]]
+id = "exchange"
+about = "Official Treasury exchange rates to the US dollar, newest first."
+params.currency = { about = "Country and currency, such as Canada-Dollar or Euro Zone-Euro." }
+url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/rates_of_exchange?filter=country_currency_desc:eq:{currency}&sort=-record_date&page[size]={limit}"
+items = "data"
+title = "{country_currency_desc} on {record_date}: {exchange_rate} per US dollar"
+link = "https://fiscaldata.treasury.gov/datasets/treasury-reporting-rates-exchange/"
+date = "{record_date}"
+fields = { rate = "exchange_rate", effective = "effective_date" }
+direct = true
+sample = { currency = "Canada-Dollar" }
+expect = "rate"

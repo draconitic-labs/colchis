@@ -1,0 +1,20 @@
+title = "Internet Archive"
+about = "Saved copies of web pages by date."
+home = "https://web.archive.org"
+licence = "Archive terms; page content belongs to its owners"
+terms = "https://archive.org/developers/tutorial-get-snapshot-wayback.html"
+rate_ms = 2000
+
+[[op]]
+id = "snapshot"
+about = "The saved copy of a page closest to a date."
+params.url = { about = "Address." }
+params.date = { about = "yyyymmdd. Empty for the newest.", default = "" }
+url = "https://archive.org/wayback/available?url={url}&timestamp={date}"
+items = "archived_snapshots.closest"
+title = "Saved copy of {url}"
+link = "{url}"
+fields = { address = "url", saved = "timestamp", status = "status" }
+direct = true
+sample = { url = "example.com" }
+expect = "web\\.archive\\.org"

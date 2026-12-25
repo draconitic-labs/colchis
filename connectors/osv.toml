@@ -1,0 +1,39 @@
+title = "OSV"
+about = "Known security flaws in open-source software."
+home = "https://osv.dev"
+licence = "Open; per source, mostly CC BY 4.0 or CC0"
+terms = "https://google.github.io/osv.dev/api/"
+rate_ms = 200
+
+[[op]]
+id = "vulnerability"
+about = "One flaw by CVE, GHSA or OSV number."
+params.id = { about = "Number such as CVE-2024-3094." }
+url = "https://api.osv.dev/v1/vulns/{id}"
+items = ""
+title = "{id}: {summary}"
+link = "https://osv.dev/vulnerability/{id}"
+text = "{details}"
+date = "{modified}"
+fields = { aliases = "aliases", published = "published", packages = "affected.*.package.name", severity = "severity.*.score", references = "references.*.url" }
+triggers = ["(?i)\\b(?P<id>(?:GHSA(?:-[a-z0-9]{4}){3}|(?:RUSTSEC|PYSEC|GO)-\\d{4}-\\d+))\\b"]
+direct = true
+sample = { id = "CVE-2024-3094" }
+expect = "liblzma"
+
+[[op]]
+id = "package"
+about = "Known flaws in a package version."
+params.name = { about = "Package name." }
+params.ecosystem = { about = "npm, PyPI, crates.io, Go, Maven, Debian and so on." }
+params.version = { about = "Version to check." }
+url = "https://api.osv.dev/v1/query"
+body = '{"version":"<version>","package":{"name":"<name>","ecosystem":"<ecosystem>"}}'
+items = "vulns"
+title = "{id}: {summary}"
+link = "https://osv.dev/vulnerability/{id}"
+text = "{details|max:800}"
+date = "{modified}"
+fields = { aliases = "aliases" }
+sample = { name = "jinja2", ecosystem = "PyPI", version = "2.4.1" }
+expect = "GHSA"

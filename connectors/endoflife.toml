@@ -1,0 +1,28 @@
+title = "endoflife.date"
+about = "Release dates, latest versions and support ends of 490 products."
+home = "https://endoflife.date"
+licence = "MIT"
+terms = "https://endoflife.date/docs/api/v1/"
+rate_ms = 300
+
+[[op]]
+id = "product"
+about = "Releases of a product, newest first, with latest version and support dates."
+params.name = { about = "Product name, such as PostgreSQL, Fedora Linux or Node.js." }
+steps = [{ url = "https://endoflife.date/api/v1/products/", set = { slug = "{result[label=<name>].name|or:<name>|slug}" } }]
+url = "https://endoflife.date/api/v1/products/{slug}/"
+items = "result.releases"
+title = "{slug} {label}"
+link = "https://endoflife.date/{slug}"
+text = "Release {label} of {name}: released {releaseDate}; latest version {latest.name}; still supported: {isMaintained}; support ends {eolFrom}."
+date = "{releaseDate}"
+fields = { release = "name", latest = "latest.name", latest_date = "latest.date", released = "releaseDate", supported = "isMaintained", support_ends = "eolFrom", lts = "isLts" }
+triggers = [
+  "(?i)\\b(?:latest|newest|current|most recent)\\b.{0,24}\\b(?:release|version)\\s+of\\s+(?:the\\s+)?(?P<name>[A-Za-z][\\w.+-]*(?: [A-Z][\\w.+-]*){0,2})",
+  "(?i)\\b(?:latest|newest|current)\\s+(?:stable\\s+)?(?P<name>[A-Za-z][\\w.+-]*(?: [A-Za-z][\\w.+-]*){0,2}?)\\s+(?:release|version)\\b",
+  "(?i)\\bend[- ]of[- ](?:life|support)\\b.{0,10}\\b(?:for|of)\\s+(?P<name>[A-Za-z][\\w.+-]*(?: [A-Z][\\w.+-]*){0,2})",
+]
+direct = true
+ttl_h = 6
+sample = { name = "PostgreSQL" }
+expect = "postgresql 1[89]"

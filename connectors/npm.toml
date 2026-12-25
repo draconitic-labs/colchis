@@ -1,0 +1,44 @@
+title = "npm"
+about = "JavaScript packages."
+home = "https://www.npmjs.com"
+licence = "Public metadata; each package under its own licence"
+terms = "https://docs.npmjs.com/policies/crawlers"
+rate_ms = 500
+
+[[op]]
+id = "package"
+about = "The latest published version of a package."
+params.name = { about = "Package name." }
+url = "https://registry.npmjs.org/{name}/latest"
+items = ""
+title = "{name} {version}"
+link = "https://www.npmjs.com/package/{name}"
+text = "{description}. Latest version of {name} on npm: {version}."
+fields = { version = "version", licence = "license", homepage = "homepage", repository = "repository.url", dependencies = "dependencies", node = "engines.node" }
+triggers = ["(?i)\\b(?P<name>@?[a-z][a-z0-9_./-]+) (?:on|from|in) npm\\b", "(?i)\\bnpm (?:package|module) (?P<name>@?[a-z][a-z0-9_./-]+)", "(?i)\\b(?P<name>@?[a-z][a-z0-9_./-]+) npm (?:package|module)"]
+ttl_h = 1
+direct = true
+sample = { name = "express" }
+expect = "version"
+
+[[op]]
+id = "search"
+about = "Find packages by purpose."
+params.q = { about = "Words." }
+url = "https://registry.npmjs.org/-/v1/search?text={q}&size={limit}"
+items = "objects"
+title = "{package.name} {package.version}"
+link = "https://www.npmjs.com/package/{package.name}"
+text = "{package.description}"
+date = "{package.date}"
+fields = { weekly_downloads = "downloads.weekly", licence = "package.license" }
+classes = ["javascript"]
+direct = true
+weight = 0.6
+sample = { q = "web framework" }
+expect = "version|title"
+
+[[read]]
+match = "^https?://(?:www\\.)?npmjs\\.com/package/((?:@[^/]+/)?[^/?#]+)"
+op = "package"
+set = { name = "{1}" }

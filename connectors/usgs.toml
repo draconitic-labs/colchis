@@ -1,0 +1,22 @@
+title = "USGS Earthquakes"
+about = "Earthquakes worldwide, minutes after they happen."
+home = "https://earthquake.usgs.gov"
+licence = "Public domain"
+terms = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/"
+rate_ms = 500
+
+[[op]]
+id = "strongest"
+about = "The strongest earthquakes of the last days, largest first."
+params.since = { about = "First day, yyyy-mm-dd. Default is a week ago.", default = "{today-7}" }
+url = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime={since}&minmagnitude=4.5&orderby=magnitude&limit={limit}"
+items = "features"
+title = "Magnitude {properties.mag}, {properties.place}"
+link = "{properties.url}"
+text = "Magnitude {properties.mag} earthquake, {properties.place}, on {properties.time|unix}."
+date = "{properties.time|unix}"
+fields = { magnitude = "properties.mag", place = "properties.place", depth_km = "geometry.coordinates.2", tsunami = "properties.tsunami" }
+triggers = ["(?i)\\bearthquakes?\\b.*\\b(?:week|today|latest|recent|strongest|largest|biggest|now)\\b", "(?i)\\b(?:latest|recent|strongest|largest|biggest)\\b.*\\bearthquakes?\\b"]
+direct = true
+ttl_h = 0.25
+expect = "magnitude"

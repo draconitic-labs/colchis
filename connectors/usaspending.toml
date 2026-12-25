@@ -1,0 +1,39 @@
+title = "USAspending"
+about = "US federal contracts and grants."
+home = "https://www.usaspending.gov"
+licence = "Public domain"
+terms = "https://api.usaspending.gov/"
+rate_ms = 1000
+
+[[op]]
+id = "contracts"
+about = "Federal contracts by keyword, largest first."
+params.q = { about = "Company or subject." }
+url = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
+body = '{"filters":{"keywords":["<q>"],"award_type_codes":["A","B","C","D"]},"fields":["Award ID","Recipient Name","Award Amount","Awarding Agency","Description","Start Date","End Date"],"limit":<limit>,"page":1,"sort":"Award Amount","order":"desc"}'
+items = "results"
+title = "{Recipient Name}: ${Award Amount} from {Awarding Agency}"
+link = "https://www.usaspending.gov/award/{generated_internal_id}"
+text = "{Description}"
+date = "{Start Date}"
+fields = { award = "Award ID", recipient = "Recipient Name", usd = "Award Amount", agency = "Awarding Agency", start = "Start Date", end = "End Date" }
+classes = ["spending"]
+direct = true
+sample = { q = "weather satellite" }
+expect = "recipient"
+
+[[op]]
+id = "grants"
+about = "Federal grants by keyword, largest first."
+params.q = { about = "Recipient or subject." }
+url = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
+body = '{"filters":{"keywords":["<q>"],"award_type_codes":["02","03","04","05"]},"fields":["Award ID","Recipient Name","Award Amount","Awarding Agency","Description","Start Date","End Date"],"limit":<limit>,"page":1,"sort":"Award Amount","order":"desc"}'
+items = "results"
+title = "{Recipient Name}: ${Award Amount} from {Awarding Agency}"
+link = "https://www.usaspending.gov/award/{generated_internal_id}"
+text = "{Description}"
+date = "{Start Date}"
+fields = { award = "Award ID", recipient = "Recipient Name", usd = "Award Amount", agency = "Awarding Agency" }
+direct = true
+sample = { q = "sea ice" }
+expect = "recipient"

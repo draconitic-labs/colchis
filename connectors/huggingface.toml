@@ -1,0 +1,54 @@
+title = "Hugging Face"
+about = "AI models, datasets and their cards."
+home = "https://huggingface.co"
+licence = "Each model under its own licence"
+terms = "https://huggingface.co/docs/hub/rate-limits"
+rate_ms = 500
+
+[[op]]
+id = "models"
+about = "Find models by name. Gives licence, downloads and dates."
+params.q = { about = "Model name or part of it." }
+url = "https://huggingface.co/api/models?search={q}&limit={limit}&full=true"
+items = ""
+title = "{id}"
+link = "https://huggingface.co/{id}"
+text = "Model {id} by {author}. {pipeline_tag}."
+date = "{lastModified}"
+fields = { downloads = "downloads", likes = "likes", tags = "tags", created = "createdAt" }
+classes = ["ai"]
+ask = "entity"
+sample = { q = "Kokoro-82M" }
+expect = "hexgrad/Kokoro-82M"
+
+[[op]]
+id = "datasets"
+about = "Find datasets by name."
+params.q = { about = "Dataset name or part of it." }
+url = "https://huggingface.co/api/datasets?search={q}&limit={limit}&full=true"
+items = ""
+title = "{id}"
+link = "https://huggingface.co/datasets/{id}"
+text = "{description|max:600}"
+date = "{lastModified}"
+fields = { downloads = "downloads", tags = "tags" }
+sample = { q = "fineweb" }
+expect = "(?i)fineweb"
+
+[[op]]
+id = "card"
+about = "The model card of one model."
+params.id = { about = "owner/model." }
+url = "https://huggingface.co/{id|raw}/raw/main/README.md"
+format = "text"
+items = ""
+title = "{id}"
+link = "https://huggingface.co/{id}"
+text = "{}"
+sample = { id = "hexgrad/Kokoro-82M" }
+expect = "(?i)apache"
+
+[[read]]
+match = "^https?://huggingface\\.co/((?:[^/]+)/(?:[^/?#]+))/?$"
+op = "card"
+set = { id = "{1}" }

@@ -1,0 +1,41 @@
+title = "arXiv"
+about = "Preprints in physics, mathematics, computer science and nearby fields."
+home = "https://arxiv.org"
+licence = "Metadata CC0; papers under each author's licence"
+terms = "https://info.arxiv.org/help/api/tou.html"
+rate_ms = 3000
+
+[[op]]
+id = "search"
+about = "Find preprints by words in any field. Supports arXiv prefixes such as ti: and au:."
+params.q = { about = "Words." }
+url = "https://export.arxiv.org/api/query?search_query=all:{q}&max_results={limit}&sortBy=relevance"
+format = "xml"
+items = "feed.entry"
+title = "{title}"
+link = "{id}"
+text = "{summary}"
+date = "{published}"
+fields = { authors = "author.*.name", category = "primary_category.@term", updated = "updated" }
+classes = ["paper"]
+direct = true
+sample = { q = "gated delta networks" }
+expect = "2412\\.06464"
+
+[[op]]
+id = "paper"
+about = "One preprint by its identifier."
+params.id = { about = "Identifier such as 2412.06464." }
+url = "https://export.arxiv.org/api/query?id_list={id}"
+format = "xml"
+items = "feed.entry"
+title = "{title}"
+link = "{id}"
+text = "{summary}"
+date = "{published}"
+fields = { authors = "author.*.name", category = "primary_category.@term", comment = "comment" }
+triggers = ["(?i)\\barxiv[: ]*(?P<id>\\d{4}\\.\\d{4,5})"]
+direct = true
+ttl_h = 168
+sample = { id = "1706.03762" }
+expect = "Attention Is All You Need"

@@ -1,0 +1,43 @@
+title = "Federal Register"
+about = "US rules, proposed rules, notices and presidential documents since 1994."
+home = "https://www.federalregister.gov"
+licence = "Public domain"
+terms = "https://www.federalregister.gov/reader-aids/developer-resources/rest-api"
+rate_ms = 1000
+
+[[op]]
+id = "search"
+about = "Find documents by words, most relevant first."
+params.q = { about = "Words." }
+params.type = { about = "RULE, PRORULE, NOTICE or PRESDOCU. Empty for all.", default = "RULE" }
+url = "https://www.federalregister.gov/api/v1/documents.json?conditions[term]={q}&conditions[type][]={type}&per_page={limit}&order=relevance&fields[]=title&fields[]=type&fields[]=abstract&fields[]=publication_date&fields[]=html_url&fields[]=citation&fields[]=agency_names&fields[]=effective_on&fields[]=document_number&fields[]=action"
+items = "results"
+title = "{title}"
+link = "{html_url}"
+text = "{abstract|max:900}"
+date = "{publication_date}"
+fields = { type = "type", action = "action", published = "publication_date", citation = "citation", agencies = "agency_names", effective = "effective_on", number = "document_number" }
+classes = ["law"]
+direct = true
+sample = { q = "non-compete clause rule" }
+expect = "2024-05-07"
+
+[[op]]
+id = "document"
+about = "One document by number, with its full text address."
+params.number = { about = "Document number, such as 2024-09171." }
+url = "https://www.federalregister.gov/api/v1/documents/{number}.json"
+items = ""
+title = "{title}"
+link = "{html_url}"
+text = "{abstract}"
+date = "{publication_date}"
+fields = { type = "type", citation = "citation", agencies = "agency_names", effective = "effective_on", dates = "dates", text_address = "raw_text_url", pdf = "pdf_url", docket = "docket_ids" }
+direct = true
+sample = { number = "2024-09171" }
+expect = "Non-Compete"
+
+[[read]]
+match = "^https?://(?:www\\.)?federalregister\\.gov/documents/\\d{4}/\\d\\d/\\d\\d/([0-9A-Z-]+)"
+op = "document"
+set = { number = "{1}" }

@@ -1,0 +1,21 @@
+title = "Open Library"
+about = "Books, authors and editions."
+home = "https://openlibrary.org"
+licence = "CC0 facts"
+terms = "https://openlibrary.org/developers/api"
+rate_ms = 1000
+
+[[op]]
+id = "books"
+about = "Find books by title, author or subject."
+params.q = { about = "Title or author." }
+url = "https://openlibrary.org/search.json?q={q}&limit={limit}&fields=key,title,author_name,first_publish_year,edition_count,publisher"
+items = "docs"
+title = "{title}"
+link = "https://openlibrary.org{key}"
+text = "By {author_name}. First published {first_publish_year}."
+fields = { authors = "author_name", first_published = "first_publish_year", editions = "edition_count" }
+classes = ["book"]
+direct = true
+sample = { q = "argonautica apollonius" }
+expect = "(?i)argonautica"

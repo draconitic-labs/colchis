@@ -1,0 +1,22 @@
+title = "CVE Program"
+about = "Official records of security flaws."
+home = "https://www.cve.org"
+licence = "Free to use, CVE terms"
+terms = "https://www.cve.org/Legal/TermsOfUse"
+rate_ms = 500
+
+[[op]]
+id = "record"
+about = "The official record of one CVE: description, affected versions, severity."
+params.id = { about = "Number such as CVE-2024-3094." }
+url = "https://cveawg.mitre.org/api/cve/{id|upper}"
+items = ""
+title = "{cveMetadata.cveId}: {containers.cna.title}"
+link = "https://www.cve.org/CVERecord?id={cveMetadata.cveId}"
+text = "{containers.cna.descriptions.0.value}"
+date = "{cveMetadata.dateUpdated}"
+fields = { published = "cveMetadata.datePublished", affected = "containers.cna.affected.*.packageName", versions = "containers.cna.affected.0.versions", severity = "containers.cna.metrics.*.cvssV3_1.baseScore", references = "containers.cna.references.*.url" }
+triggers = ["(?i)\\b(?P<id>CVE-\\d{4}-\\d{4,7})\\b"]
+direct = true
+sample = { id = "CVE-2024-3094" }
+expect = "5\\.6\\.1"

@@ -1,0 +1,48 @@
+title = "Bureau of Labor Statistics"
+about = "US employment, prices and wages."
+home = "https://www.bls.gov"
+licence = "Public domain"
+terms = "https://www.bls.gov/developers/termsOfService.htm"
+rate_ms = 1000
+
+[[op]]
+id = "unemployment"
+about = "US unemployment rate, seasonally adjusted, newest first."
+url = "https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000"
+items = "Results.series.0.data"
+title = "US unemployment rate, {periodName} {year}: {value}%"
+link = "https://data.bls.gov/timeseries/LNS14000000"
+text = "The US unemployment rate was {value}% in {periodName} {year} (seasonally adjusted, series LNS14000000)."
+fields = { percent = "value", month = "periodName", year = "year" }
+triggers = ["(?i)\\b(?:us|u\\.s\\.|united states|american|national)?\\s*(?:unemployment|jobless) rate\\b"]
+direct = true
+ttl_h = 6
+expect = "percent"
+
+[[op]]
+id = "cpi"
+about = "US Consumer Price Index, all items, seasonally adjusted, newest first."
+url = "https://api.bls.gov/publicAPI/v1/timeseries/data/CUSR0000SA0"
+items = "Results.series.0.data"
+title = "US CPI, {periodName} {year}: {value}"
+link = "https://data.bls.gov/timeseries/CUSR0000SA0"
+text = "Consumer Price Index for All Urban Consumers, all items, seasonally adjusted, 1982-84=100: {value} in {periodName} {year}. BLS series CUSR0000SA0."
+fields = { index = "value", month = "periodName", year = "year" }
+triggers = ["(?i)\\b(?:cpi|consumer price index)\\b"]
+direct = true
+ttl_h = 6
+expect = "index"
+
+[[op]]
+id = "series"
+about = "Any BLS series by its identifier, newest first."
+params.id = { about = "Series such as CES0000000001 (payroll jobs)." }
+url = "https://api.bls.gov/publicAPI/v1/timeseries/data/{id}"
+items = "Results.series.0.data"
+title = "{id}, {periodName} {year}: {value}"
+link = "https://data.bls.gov/timeseries/{id}"
+fields = { value = "value", month = "periodName", year = "year" }
+direct = true
+ttl_h = 6
+sample = { id = "CES0000000001" }
+expect = "value"

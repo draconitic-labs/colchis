@@ -1,0 +1,545 @@
+{
+ "date": "2026-12-25",
+ "questions": [
+  {
+   "id": "msi-slot",
+   "cls": "hardware",
+   "q": "What PCIe version and lane count does the PCI_E3 slot on the MSI PRO Z690-A WIFI motherboard run at?",
+   "answer": "PCI_?E3.{0,80}3\\.0 ?x4",
+   "source": "msi\\.com",
+   "gold": "https://download.msi.com/archive/mnu_exe/mb/PROZ690-AWIFI_PROZ690-A100x150.pdf",
+   "gold_ok": true
+  },
+  {
+   "id": "ollama-gpus",
+   "cls": "software",
+   "q": "When does Ollama put a model on one GPU and when does it spread it across several GPUs?",
+   "answer": "(?i)fit.{0,40}(single|one) GPU",
+   "source": "ollama\\.com|github\\.com/ollama",
+   "gold": "https://raw.githubusercontent.com/ollama/ollama/main/docs/faq.mdx",
+   "gold_ok": true
+  },
+  {
+   "id": "cuda-order",
+   "cls": "software",
+   "q": "What is the default value of CUDA_DEVICE_ORDER?",
+   "answer": "FASTEST_FIRST",
+   "source": "docs\\.nvidia\\.com|developer\\.nvidia\\.com",
+   "gold": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html",
+   "gold_ok": true
+  },
+  {
+   "id": "kokoro",
+   "cls": "ai",
+   "q": "What licence are the Kokoro-82M text-to-speech weights released under?",
+   "answer": "(?i)apache",
+   "source": "huggingface\\.co/hexgrad|github\\.com/hexgrad",
+   "gold": "https://huggingface.co/hexgrad/Kokoro-82M/raw/main/README.md",
+   "gold_ok": true
+  },
+  {
+   "id": "voxtral",
+   "cls": "ai",
+   "q": "What licence does Mistral's Voxtral-4B-TTS-2603 model use?",
+   "answer": "(?i)cc[- ]by[- ]nc",
+   "source": "huggingface\\.co/mistralai|mistral\\.ai",
+   "gold": "https://huggingface.co/mistralai/Voxtral-4B-TTS-2603/raw/main/README.md",
+   "gold_ok": true
+  },
+  {
+   "id": "inkling",
+   "cls": "ai",
+   "q": "How many total and active parameters does Inkling 2 Mini have?",
+   "answer": "26\\.4 ?B",
+   "source": "thinkingmachines\\.ai|huggingface\\.co/thinkingmachines",
+   "gold": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/README.md",
+   "gold_ok": true
+  },
+  {
+   "id": "gdn",
+   "cls": "paper",
+   "q": "Which paper introduced Gated DeltaNet?",
+   "answer": "2412\\.06464|Improving Mamba2 with Delta Rule",
+   "source": "arxiv\\.org|openreview\\.net",
+   "gold": "https://arxiv.org/abs/2412.06464",
+   "gold_ok": true
+  },
+  {
+   "id": "llama-split",
+   "cls": "software",
+   "q": "What values does the llama.cpp server --split-mode option accept?",
+   "answer": "(?is)none.{0,120}layer.{0,160}row",
+   "source": "github(usercontent)?\\.com/ggml-org",
+   "gold": "https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/server/README.md",
+   "gold_ok": true
+  },
+  {
+   "id": "ollama-latest",
+   "cls": "release",
+   "q": "What is the latest release of Ollama?",
+   "answer": "0\\.40\\.26",
+   "source": "github\\.com/ollama|ollama\\.com",
+   "gold": "https://api.github.com/repos/ollama/ollama/releases/latest",
+   "gold_ok": true
+  },
+  {
+   "id": "rust-latest",
+   "cls": "release",
+   "q": "What is the current stable version of Rust?",
+   "answer": "1\\.101\\.0",
+   "source": "rust-lang\\.org|github\\.com/rust-lang",
+   "gold": "https://static.rust-lang.org/dist/channel-rust-stable.toml",
+   "gold_ok": true
+  },
+  {
+   "id": "ureq-resolver",
+   "cls": "code",
+   "q": "How do I supply a custom DNS resolver to ureq 3?",
+   "answer": "(?i)unversioned|with_parts|impl Resolver|trait Resolver",
+   "source": "docs\\.rs|github\\.com/algesten",
+   "gold": "https://docs.rs/ureq/latest/ureq/unversioned/resolver/index.html",
+   "gold_ok": true
+  },
+  {
+   "id": "tokio-latest",
+   "cls": "release",
+   "q": "What is the latest version of the tokio crate?",
+   "answer": "1\\.55\\.0",
+   "source": "crates\\.io|docs\\.rs|lib\\.rs|github\\.com/tokio-rs",
+   "gold": "https://crates.io/api/v1/crates/tokio",
+   "gold_ok": true
+  },
+  {
+   "id": "pg-uuidv7",
+   "cls": "docs",
+   "q": "Which PostgreSQL version added the uuidv7() function?",
+   "answer": "(?is)(postgres(ql)? ?18|version 18|18(\\.0)?).{0,600}uuidv7|uuidv7.{0,600}(postgres(ql)? ?18|version 18)|release-18",
+   "source": "postgresql\\.org",
+   "gold": "https://www.postgresql.org/docs/18/release-18.html",
+   "gold_ok": true
+  },
+  {
+   "id": "fts5-bm25",
+   "cls": "docs",
+   "q": "In SQLite FTS5, does a better match have a lower or higher bm25() value?",
+   "answer": "(?i)numerically (lower|smaller)|better.{0,60}(lower|smaller|more negative)|multipl.{0,40}-1",
+   "source": "sqlite\\.org",
+   "gold": "https://www.sqlite.org/fts5.html",
+   "gold_ok": true
+  },
+  {
+   "id": "py-freethread",
+   "cls": "docs",
+   "q": "Which PEP made free-threaded Python officially supported in 3.14?",
+   "answer": "(?i)PEP[ -]?0?779",
+   "source": "python\\.org",
+   "gold": "https://peps.python.org/pep-0779/",
+   "gold_ok": true
+  },
+  {
+   "id": "http-421",
+   "cls": "standard",
+   "q": "What does HTTP status code 421 mean?",
+   "answer": "(?i)misdirected request",
+   "source": "rfc-editor\\.org|developer\\.mozilla\\.org|httpwg\\.org|datatracker\\.ietf\\.org|iana\\.org",
+   "gold": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+   "gold_ok": true
+  },
+  {
+   "id": "robots-size",
+   "cls": "standard",
+   "q": "What is the minimum robots.txt size a crawler must be able to parse under RFC 9309?",
+   "answer": "(?i)500 ?(kibibytes|kib)",
+   "source": "rfc-editor\\.org|datatracker\\.ietf\\.org",
+   "gold": "https://www.rfc-editor.org/rfc/rfc9309.txt",
+   "gold_ok": true
+  },
+  {
+   "id": "git-rerere",
+   "cls": "docs",
+   "q": "What does git rerere do?",
+   "answer": "(?i)reuse recorded resolution",
+   "source": "git-scm\\.com|github\\.com/git",
+   "gold": "https://git-scm.com/docs/git-rerere",
+   "gold_ok": true
+  },
+  {
+   "id": "sorted-array",
+   "cls": "code",
+   "q": "Why is processing a sorted array faster than processing an unsorted array?",
+   "answer": "(?i)branch[- ]?predict",
+   "source": "stackoverflow\\.com",
+   "gold": "https://api.stackexchange.com/2.3/questions/11227809/answers?site=stackoverflow&filter=withbody&pagesize=1&sort=votes",
+   "gold_ok": true
+  },
+  {
+   "id": "memhigh",
+   "cls": "docs",
+   "q": "What is the difference between MemoryHigh and MemoryMax in systemd?",
+   "answer": "(?i)MemoryHigh.{0,900}(throttl|slowed)|out-of-memory killer",
+   "source": "freedesktop\\.org|man7\\.org|github\\.com/systemd",
+   "gold": "https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.resource-control.xml",
+   "gold_ok": true
+  },
+  {
+   "id": "popover",
+   "cls": "docs",
+   "q": "What does the popovertarget HTML attribute do?",
+   "answer": "(?i)popovertarget.{0,300}(control|turn|toggle|element|id)",
+   "source": "developer\\.mozilla\\.org|html\\.spec\\.whatwg\\.org",
+   "gold": "https://developer.mozilla.org/en-US/docs/Web/API/Popover_API",
+   "gold_ok": true
+  },
+  {
+   "id": "express-latest",
+   "cls": "release",
+   "q": "What is the latest version of express on npm?",
+   "answer": "5\\.3\\.0",
+   "source": "npmjs\\.com|github\\.com/expressjs|expressjs\\.com",
+   "gold": "https://registry.npmjs.org/express/latest",
+   "gold_ok": true
+  },
+  {
+   "id": "xz-cve",
+   "cls": "security",
+   "q": "Which xz versions contain the CVE-2024-3094 backdoor?",
+   "answer": "(?s)5\\.6\\.0.{0,60}5\\.6\\.1",
+   "source": "nvd\\.nist\\.gov|cve\\.org|github\\.com|osv\\.dev|redhat\\.com|openwall\\.com|tukaani\\.org|cisa\\.gov",
+   "gold": "https://cveawg.mitre.org/api/cve/CVE-2024-3094",
+   "gold_ok": true
+  },
+  {
+   "id": "alphafold",
+   "cls": "paper",
+   "q": "What is the DOI of the 2021 Nature paper describing AlphaFold 2?",
+   "answer": "10\\.1038(/|\\\\/|%2F)s41586-021-03819-2",
+   "source": "nature\\.com|doi\\.org|pubmed\\.ncbi|ncbi\\.nlm|crossref\\.org|europepmc\\.org",
+   "gold": "https://api.crossref.org/works/10.1038/s41586-021-03819-2",
+   "gold_ok": true
+  },
+  {
+   "id": "transformer-heads",
+   "cls": "paper",
+   "q": "How many parallel attention heads does the original Transformer in Attention Is All You Need use?",
+   "answer": "(?i)h ?= ?8\\b|8 parallel attention|eight (parallel |attention )?heads|8 (attention )?heads",
+   "source": "arxiv\\.org|neurips\\.cc",
+   "gold": "https://arxiv.org/pdf/1706.03762",
+   "gold_ok": true
+  },
+  {
+   "id": "step1",
+   "cls": "medicine",
+   "q": "What was the mean weight loss with semaglutide in the STEP 1 trial?",
+   "answer": "14\\.9 ?%|[-\u2212]14\\.9",
+   "source": "pubmed\\.ncbi|ncbi\\.nlm|nejm\\.org|europepmc\\.org|clinicaltrials\\.gov|doi\\.org",
+   "gold": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=33567185&rettype=abstract&retmode=text",
+   "gold_ok": true
+  },
+  {
+   "id": "select-hr",
+   "cls": "medicine",
+   "q": "What hazard ratio did the SELECT trial report for semaglutide and major cardiovascular events in people without diabetes?",
+   "answer": "0\\.80",
+   "source": "pubmed\\.ncbi|ncbi\\.nlm|nejm\\.org|europepmc\\.org|clinicaltrials\\.gov|doi\\.org",
+   "gold": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=37952131&rettype=abstract&retmode=text",
+   "gold_ok": true
+  },
+  {
+   "id": "base-edit",
+   "cls": "paper",
+   "q": "Who first reported programmable base editing without double-stranded DNA cleavage, and in what year?",
+   "answer": "(?i)Komor",
+   "source": "nature\\.com|pubmed\\.ncbi|ncbi\\.nlm|doi\\.org|europepmc\\.org",
+   "gold": "https://api.crossref.org/works/10.1038/nature17946",
+   "gold_ok": true
+  },
+  {
+   "id": "rule10b5",
+   "cls": "law",
+   "q": "What does SEC Rule 10b-5 (17 CFR 240.10b-5) prohibit?",
+   "answer": "(?i)untrue statement of a material fact",
+   "source": "ecfr\\.gov|law\\.cornell\\.edu|sec\\.gov|govinfo\\.gov",
+   "gold": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-01/title-17.xml?part=240&section=240.10b-5",
+   "gold_ok": true
+  },
+  {
+   "id": "loper",
+   "cls": "law",
+   "q": "Which Supreme Court decision overruled Chevron deference?",
+   "answer": "(?i)Loper Bright",
+   "source": "supremecourt\\.gov|courtlistener\\.com|law\\.cornell\\.edu|justia\\.com|congress\\.gov|oyez\\.org|federalregister\\.gov",
+   "gold": "https://www.supremecourt.gov/opinions/23pdf/22-451_7m58.pdf",
+   "gold_ok": true
+  },
+  {
+   "id": "part107",
+   "cls": "law",
+   "q": "How many days does a drone pilot have to report an accident to the FAA under Part 107?",
+   "answer": "(?i)10 calendar days",
+   "source": "ecfr\\.gov|faa\\.gov|law\\.cornell\\.edu|federalregister\\.gov",
+   "gold": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-01/title-14.xml?part=107&section=107.9",
+   "gold_ok": true
+  },
+  {
+   "id": "noncompete",
+   "cls": "law",
+   "q": "When did the FTC publish its Non-Compete Clause final rule in the Federal Register?",
+   "answer": "(?i)May 7, 2024|2024-05-07|05/07/2024",
+   "source": "federalregister\\.gov|ftc\\.gov|govinfo\\.gov",
+   "gold": "https://www.federalregister.gov/api/v1/documents.json?conditions[term]=%22non-compete+clause+rule%22&conditions[type][]=RULE&order=oldest",
+   "gold_ok": true
+  },
+  {
+   "id": "apple-sales",
+   "cls": "finance",
+   "q": "What were Apple's total net sales in fiscal year 2025?",
+   "answer": "416[.,]1|416,161|\\$416",
+   "source": "sec\\.gov|apple\\.com",
+   "gold": "https://www.apple.com/newsroom/2025/10/apple-reports-fourth-quarter-results/",
+   "gold_ok": true
+  },
+  {
+   "id": "unemployment",
+   "cls": "fresh",
+   "q": "What is the latest US unemployment rate?",
+   "answer": "4\\.0",
+   "source": "bls\\.gov|fred\\.stlouisfed\\.org",
+   "gold": "https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000",
+   "gold_ok": true
+  },
+  {
+   "id": "cpi-series",
+   "cls": "finance",
+   "q": "What is the FRED series ID for the seasonally adjusted Consumer Price Index for All Urban Consumers, all items?",
+   "answer": "CPIAUCSL",
+   "source": "fred\\.stlouisfed\\.org",
+   "gold": "https://en.wikipedia.org/wiki/United_States_Consumer_Price_Index",
+   "gold_ok": false
+  },
+  {
+   "id": "vietnam-gdp",
+   "cls": "finance",
+   "q": "What was Vietnam's GDP in 2024 in current US dollars?",
+   "answer": "47[0-9][.,0-9]* ?(billion|bn)|47[0-9]\\.?[0-9]{8,}|47[0-9],[0-9]{3},[0-9]{3},[0-9]{3}",
+   "source": "worldbank\\.org|imf\\.org",
+   "gold": "https://api.worldbank.org/v2/country/VNM/indicator/NY.GDP.MKTP.CD?format=json&date=2024",
+   "gold_ok": true
+  },
+  {
+   "id": "us-debt",
+   "cls": "fresh",
+   "q": "What is the total US public debt outstanding right now?",
+   "answer": "40833934536082\\.87|40,833,934,536,082\\.87|40\\.83\\d* ?trillion",
+   "source": "treasury\\.gov|fiscaldata",
+   "gold": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=1",
+   "gold_ok": true
+  },
+  {
+   "id": "openfda-limit",
+   "cls": "docs",
+   "q": "How many openFDA API requests per day are allowed without an API key?",
+   "answer": "1,?000 requests per day",
+   "source": "fda\\.gov",
+   "gold": "https://open.fda.gov/apis/authentication/",
+   "gold_ok": true
+  },
+  {
+   "id": "boise",
+   "cls": "data",
+   "q": "What was the population of Boise, Idaho in the 2020 census?",
+   "answer": "235,?684",
+   "source": "census\\.gov",
+   "gold": "https://en.wikipedia.org/wiki/Boise,_Idaho",
+   "gold_ok": true
+  },
+  {
+   "id": "surmount",
+   "cls": "medicine",
+   "q": "What is the ClinicalTrials.gov identifier of the SURMOUNT-1 tirzepatide trial?",
+   "answer": "NCT04184622",
+   "source": "clinicaltrials\\.gov|pubmed\\.ncbi|ncbi\\.nlm|nejm\\.org|europepmc\\.org",
+   "gold": "https://clinicaltrials.gov/api/v2/studies/NCT04184622",
+   "gold_ok": true
+  },
+  {
+   "id": "isotretinoin",
+   "cls": "medicine",
+   "q": "What does the boxed warning on isotretinoin labels say about pregnancy?",
+   "answer": "(?i)birth defects",
+   "source": "fda\\.gov|dailymed\\.nlm",
+   "gold": "https://api.fda.gov/drug/label.json?search=openfda.generic_name:isotretinoin&limit=1",
+   "gold_ok": true
+  },
+  {
+   "id": "brooklyn-museum",
+   "cls": "place",
+   "q": "What is the street address of the Brooklyn Museum?",
+   "answer": "(?i)200 (\\[\\[)?Eastern P(ark)?wa?y",
+   "source": "brooklynmuseum\\.org|openstreetmap\\.org|nominatim",
+   "gold": "https://en.wikipedia.org/w/index.php?title=Brooklyn_Museum&action=raw",
+   "gold_ok": true
+  },
+  {
+   "id": "worldcup",
+   "cls": "fresh",
+   "q": "Who won the 2026 FIFA World Cup?",
+   "answer": "(?i)Spain (won|defeated|beat)|Champions:? \\W*Spain|won by Spain|Spain.{0,40}(champion|winner)",
+   "source": "fifa\\.com|wikipedia\\.org|reuters\\.com|apnews\\.com|bbc\\.co",
+   "gold": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+   "gold_ok": true
+  },
+  {
+   "id": "nobel-chem",
+   "cls": "fresh",
+   "q": "Who won the 2026 Nobel Prize in Chemistry?",
+   "answer": "Kagan|Soai",
+   "source": "nobelprize\\.org|wikipedia\\.org",
+   "gold": "https://api.nobelprize.org/2.1/nobelPrize/che/2026",
+   "gold_ok": true
+  },
+  {
+   "id": "fedora-latest",
+   "cls": "release",
+   "q": "What is the latest Fedora Linux release?",
+   "answer": "(?i)Fedora( Linux)? ?45|\"latest\": ?\"45\"|cycle\\W+45",
+   "source": "fedoraproject\\.org|fedoramagazine\\.org|endoflife\\.date",
+   "gold": "https://endoflife.date/api/fedora.json",
+   "gold_ok": true
+  },
+  {
+   "id": "kernel-latest",
+   "cls": "release",
+   "q": "What is the latest stable Linux kernel version?",
+   "answer": "7\\.4",
+   "source": "kernel\\.org",
+   "gold": "https://www.kernel.org/releases.json",
+   "gold_ok": true
+  },
+  {
+   "id": "pi5-price",
+   "cls": "product",
+   "q": "What was the launch price of the 16GB Raspberry Pi 5?",
+   "answer": "\\$ ?120",
+   "source": "raspberrypi\\.(com|org)",
+   "gold": "https://hn.algolia.com/api/v1/search?query=16GB+raspberry+pi+5+%24120",
+   "gold_ok": true
+  },
+  {
+   "id": "gpu-power",
+   "cls": "hardware",
+   "q": "What is the total graphics power of the GeForce RTX 5060 Ti in watts?",
+   "answer": "180 ?W",
+   "source": "nvidia\\.com|msi\\.com|asus\\.com|gigabyte\\.com|pny\\.com",
+   "gold": "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5060-family/",
+   "gold_ok": false
+  },
+  {
+   "id": "costco",
+   "cls": "consumer",
+   "q": "How long does Costco give you to return electronics?",
+   "answer": "(?i)90[- ]?days?",
+   "source": "costco\\.com",
+   "gold": "https://customerservice.costco.com/app/answers/answer_view/a_id/1191",
+   "gold_ok": true
+  },
+  {
+   "id": "std-deduction",
+   "cls": "tax",
+   "q": "What is the 2026 standard deduction for a single filer?",
+   "answer": "\\$?16,100",
+   "source": "irs\\.gov",
+   "gold": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill",
+   "gold_ok": true
+  },
+  {
+   "id": "min-wage",
+   "cls": "consumer",
+   "q": "What is the US federal minimum wage per hour?",
+   "answer": "\\$? ?7\\.25",
+   "source": "dol\\.gov|law\\.cornell\\.edu|congress\\.gov",
+   "gold": "https://en.wikipedia.org/wiki/Minimum_wage_in_the_United_States",
+   "gold_ok": true
+  },
+  {
+   "id": "claude-hook",
+   "cls": "software",
+   "q": "Which Claude Code hook event runs before a tool call and can block it?",
+   "answer": "PreToolUse",
+   "source": "claude\\.com|anthropic\\.com|github\\.com/anthropics",
+   "gold": "https://code.claude.com/docs/en/hooks.md",
+   "gold_ok": true
+  },
+  {
+   "id": "mcp-version",
+   "cls": "standard",
+   "q": "What is the latest version of the Model Context Protocol specification?",
+   "answer": "2026-07-28",
+   "source": "modelcontextprotocol\\.io|github\\.com/modelcontextprotocol",
+   "gold": "https://modelcontextprotocol.io/specification/versioning.md",
+   "gold_ok": true
+  },
+  {
+   "id": "stract",
+   "cls": "software",
+   "q": "Is the Stract search engine's source repository still maintained?",
+   "answer": "(?i)archived",
+   "source": "github\\.com/StractOrg",
+   "gold": "https://api.github.com/repos/StractOrg/stract",
+   "gold_ok": true
+  },
+  {
+   "id": "smithay",
+   "cls": "release",
+   "q": "What is the latest version of the smithay crate?",
+   "answer": "0\\.7\\.1",
+   "source": "crates\\.io|docs\\.rs|lib\\.rs|github\\.com/Smithay",
+   "gold": "https://crates.io/api/v1/crates/smithay",
+   "gold_ok": true
+  },
+  {
+   "id": "cc-latest",
+   "cls": "data",
+   "q": "What is the ID of the newest Common Crawl crawl?",
+   "answer": "CC-MAIN-2026-51",
+   "source": "commoncrawl\\.org",
+   "gold": "https://index.commoncrawl.org/collinfo.json",
+   "gold_ok": true
+  },
+  {
+   "id": "quake",
+   "cls": "fresh",
+   "q": "What was the strongest earthquake in the past week?",
+   "answer": "Hokkaido,\\ Japan",
+   "source": "usgs\\.gov",
+   "gold": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson",
+   "gold_ok": true
+  },
+  {
+   "id": "colchis",
+   "cls": "general",
+   "q": "In Greek myth, what guarded the Golden Fleece in Colchis?",
+   "answer": "(?i)dragon|serpent",
+   "source": "wikipedia\\.org|britannica\\.com|theoi\\.com",
+   "gold": "https://en.wikipedia.org/wiki/Golden_Fleece",
+   "gold_ok": true
+  },
+  {
+   "id": "wal-checkpoint",
+   "cls": "docs",
+   "q": "How many pages trigger an automatic WAL checkpoint in SQLite by default?",
+   "answer": "(?i)1,?000 pages",
+   "source": "sqlite\\.org",
+   "gold": "https://www.sqlite.org/wal.html",
+   "gold_ok": true
+  },
+  {
+   "id": "hnsw",
+   "cls": "paper",
+   "q": "Which paper proposed Hierarchical Navigable Small World graphs for nearest neighbour search?",
+   "answer": "(?i)1603\\.09320|Malkov",
+   "source": "arxiv\\.org|doi\\.org|ieee\\.org|semanticscholar\\.org|dblp\\.org",
+   "gold": "https://arxiv.org/abs/1603.09320",
+   "gold_ok": true
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+title = "Photon (OpenStreetMap)"
+about = "Addresses and coordinates of places worldwide."
+home = "https://photon.komoot.io"
+licence = "ODbL, © OpenStreetMap contributors"
+terms = "https://photon.komoot.io/"
+rate_ms = 1000
+
+[[op]]
+id = "find"
+about = "Address and coordinates of a place, building or town."
+params.q = { about = "Name, with a town if it is common." }
+url = "https://photon.komoot.io/api/?q={q}&limit={limit}&lang=en"
+items = "features"
+title = "{properties.name}, {properties.city|or:} {properties.country}"
+link = "https://www.openstreetmap.org/?mlat={geometry.coordinates.1}&mlon={geometry.coordinates.0}#map=17/{geometry.coordinates.1}/{geometry.coordinates.0}"
+text = "{properties.name}: {properties.housenumber} {properties.street}, {properties.city}, {properties.state} {properties.postcode}, {properties.country}. Coordinates {geometry.coordinates.1}, {geometry.coordinates.0}."
+fields = { kind = "properties.osm_value", street = "properties.street", number = "properties.housenumber", postcode = "properties.postcode", lat = "geometry.coordinates.1", lon = "geometry.coordinates.0" }
+classes = ["place"]
+ask = "entity"
+direct = true
+sample = { q = "Brooklyn Museum" }
+expect = "Eastern Parkway"

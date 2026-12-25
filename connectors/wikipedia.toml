@@ -1,0 +1,21 @@
+title = "Wikipedia"
+about = "Encyclopedia articles in English."
+home = "https://en.wikipedia.org"
+licence = "CC BY-SA 4.0"
+terms = "https://wikitech.wikimedia.org/wiki/Robot_policy"
+rate_ms = 250
+
+[[op]]
+id = "search"
+about = "Search articles by words."
+params.q = { about = "Words to look for." }
+url = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={q}&srlimit={limit}&srprop=snippet%7Ctimestamp&format=json&formatversion=2"
+items = "query.search"
+title = "{title}"
+link = "https://en.wikipedia.org/wiki/{title|underscore}"
+text = "{snippet|html}"
+date = "{timestamp}"
+classes = ["any"]
+weight = 0.9
+sample = { q = "golden fleece colchis" }
+expect = "Golden Fleece"

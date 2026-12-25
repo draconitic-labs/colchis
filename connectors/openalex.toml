@@ -1,0 +1,22 @@
+title = "OpenAlex"
+about = "Papers, authors and citations across all fields."
+home = "https://openalex.org"
+licence = "CC0"
+terms = "https://help.openalex.org/api/authentication/"
+rate_ms = 500
+key = { env = "OPENALEX_API_KEY", query = "api_key", get = "https://openalex.org/settings/api-key" }
+
+[[op]]
+id = "works"
+about = "Find papers in any field, with citation counts and open copies."
+params.q = { about = "Topic, title or claim." }
+url = "https://api.openalex.org/works?search={q}&per-page={limit}&select=id,doi,title,publication_date,authorships,cited_by_count,primary_location,best_oa_location"
+items = "results"
+title = "{title}"
+link = "{doi}"
+date = "{publication_date}"
+fields = { authors = "authorships.*.author.display_name", venue = "primary_location.source.display_name", cited_by = "cited_by_count", open_copy = "best_oa_location.landing_page_url", openalex = "id" }
+classes = ["paper"]
+direct = true
+sample = { q = "hierarchical navigable small world graphs" }
+expect = "(?i)navigable small world"

@@ -1,0 +1,33 @@
+title = "RFC Editor and IETF Datatracker"
+about = "Internet standards."
+home = "https://www.rfc-editor.org"
+licence = "IETF Trust, free to read and quote"
+terms = "https://datatracker.ietf.org/api/"
+rate_ms = 500
+
+[[op]]
+id = "document"
+about = "One RFC: title, status, abstract, what it replaces."
+params.number = { about = "RFC number." }
+url = "https://www.rfc-editor.org/rfc/rfc{number}.json"
+items = ""
+title = "RFC {number}: {title}"
+link = "https://www.rfc-editor.org/rfc/rfc{number}.html"
+text = "{abstract}"
+fields = { status = "status", replaces = "obsoletes", replaced_by = "obsoleted_by", updated_by = "updated_by" }
+triggers = ["(?i)\\bRFC ?(?P<number>\\d{2,5})\\b"]
+sample = { number = "9309" }
+expect = "Robots Exclusion"
+
+[[op]]
+id = "search"
+about = "Find RFCs by words in the title."
+params.q = { about = "Words from the title, in order." }
+url = "https://datatracker.ietf.org/api/v1/doc/document/?format=json&type=rfc&title__icontains={q}&limit={limit}"
+items = "objects"
+title = "{name|upper}: {title}"
+link = "https://www.rfc-editor.org/rfc/{name}.html"
+text = "{abstract}"
+date = "{time}"
+sample = { q = "robots exclusion" }
+expect = "RFC9309"

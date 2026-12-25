@@ -1,0 +1,43 @@
+title = "ClinicalTrials.gov"
+about = "Registered clinical studies worldwide."
+home = "https://clinicaltrials.gov"
+licence = "Public, attribution asked"
+terms = "https://clinicaltrials.gov/about-site/terms-conditions"
+rate_ms = 1200
+
+[[op]]
+id = "studies"
+about = "Find trials by condition, drug, name or sponsor."
+params.q = { about = "Words, such as a drug and a condition." }
+url = "https://clinicaltrials.gov/api/v2/studies?query.term={q}&pageSize={limit}&sort=@relevance"
+items = "studies"
+title = "{protocolSection.identificationModule.briefTitle}"
+link = "https://clinicaltrials.gov/study/{protocolSection.identificationModule.nctId}"
+text = "{protocolSection.descriptionModule.briefSummary|max:1200}"
+date = "{protocolSection.statusModule.lastUpdatePostDateStruct.date}"
+fields = { id = "protocolSection.identificationModule.nctId", acronym = "protocolSection.identificationModule.acronym", status = "protocolSection.statusModule.overallStatus", sponsor = "protocolSection.sponsorCollaboratorsModule.leadSponsor.name", phase = "protocolSection.designModule.phases", enrollment = "protocolSection.designModule.enrollmentInfo.count", primary_outcomes = "protocolSection.outcomesModule.primaryOutcomes.*.measure" }
+classes = ["trial"]
+direct = true
+sample = { q = "SURMOUNT-1 tirzepatide" }
+expect = "NCT04184622"
+
+[[op]]
+id = "study"
+about = "One trial by NCT number."
+params.id = { about = "NCT number." }
+url = "https://clinicaltrials.gov/api/v2/studies/{id}"
+items = ""
+title = "{protocolSection.identificationModule.officialTitle}"
+link = "https://clinicaltrials.gov/study/{protocolSection.identificationModule.nctId}"
+text = "{protocolSection.descriptionModule.briefSummary}"
+date = "{protocolSection.statusModule.lastUpdatePostDateStruct.date}"
+fields = { id = "protocolSection.identificationModule.nctId", status = "protocolSection.statusModule.overallStatus", sponsor = "protocolSection.sponsorCollaboratorsModule.leadSponsor.name", phase = "protocolSection.designModule.phases", enrollment = "protocolSection.designModule.enrollmentInfo.count", eligibility = "protocolSection.eligibilityModule.eligibilityCriteria", arms = "protocolSection.armsInterventionsModule.interventions.*.name", primary_outcomes = "protocolSection.outcomesModule.primaryOutcomes.*.measure", start = "protocolSection.statusModule.startDateStruct.date", completion = "protocolSection.statusModule.completionDateStruct.date" }
+triggers = ["(?i)\\b(?P<id>NCT\\d{8})\\b"]
+direct = true
+sample = { id = "NCT04184622" }
+expect = "(?i)tirzepatide"
+
+[[read]]
+match = "^https?://(?:www\\.)?clinicaltrials\\.gov/(?:study|ct2/show)/(NCT\\d{8})"
+op = "study"
+set = { id = "{1}" }

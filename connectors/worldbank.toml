@@ -1,0 +1,39 @@
+title = "World Bank"
+about = "Development statistics for every country since 1960."
+home = "https://data.worldbank.org"
+licence = "CC BY 4.0"
+terms = "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api-documentation"
+rate_ms = 500
+
+[[op]]
+id = "gdp"
+about = "GDP of a country in current US dollars, newest year first."
+params.country = { about = "Country name." }
+steps = [
+  { url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search={country}&language=en&format=json&limit=1", set = { id = "{search.0.id}" } },
+  { url = "https://www.wikidata.org/w/api.php?action=wbgetclaims&entity={id}&property=P298&format=json", set = { iso = "{claims.P298.0.mainsnak.datavalue.value}" } },
+]
+url = "https://api.worldbank.org/v2/country/{iso}/indicator/NY.GDP.MKTP.CD?format=json&per_page=12"
+items = "1"
+title = "GDP of {country.value}, {date}: ${value|max:15}"
+link = "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations={country.id}"
+text = "GDP of {country.value} in {date}, current US dollars: {value}."
+fields = { usd = "value", year = "date" }
+triggers = ["(?P<country>[A-Z][\\w.-]+(?: [A-Z][\\w.-]+)*)(?:'s|’s) (?:nominal )?GDP", "(?i:GDP (?:of|in|for)) (?:the )?(?P<country>[A-Z][\\w.-]+(?: [A-Z][\\w.-]+)*)"]
+direct = true
+sample = { country = "Vietnam" }
+expect = "4763245"
+
+[[op]]
+id = "indicator"
+about = "Any World Bank indicator for a country, newest year first."
+params.iso = { about = "Three-letter country code." }
+params.code = { about = "Indicator, such as SP.POP.TOTL (population) or FP.CPI.TOTL.ZG (inflation)." }
+url = "https://api.worldbank.org/v2/country/{iso}/indicator/{code}?format=json&per_page=70"
+items = "1"
+title = "{indicator.value}, {country.value}, {date}"
+link = "https://data.worldbank.org/indicator/{code}?locations={country.id}"
+fields = { value = "value", year = "date" }
+direct = true
+sample = { iso = "ISL", code = "SP.POP.TOTL" }
+expect = "Iceland"

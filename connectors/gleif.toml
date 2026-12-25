@@ -1,0 +1,23 @@
+title = "GLEIF"
+about = "Legal entities worldwide: official names, addresses, status."
+home = "https://www.gleif.org"
+licence = "CC0"
+terms = "https://www.gleif.org/en/lei-data/gleif-api"
+rate_ms = 1000
+
+[[op]]
+id = "company"
+about = "Find a registered company by legal name."
+params.q = { about = "Legal name or part of it." }
+url = "https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]={q}&page[size]={limit}"
+headers = { accept = "application/vnd.api+json" }
+items = "data"
+title = "{attributes.entity.legalName.name}"
+link = "https://search.gleif.org/#/record/{id}"
+text = "{attributes.entity.legalAddress.addressLines}, {attributes.entity.legalAddress.city}, {attributes.entity.legalAddress.country}. Status {attributes.entity.status}."
+date = "{attributes.registration.lastUpdateDate}"
+fields = { lei = "id", jurisdiction = "attributes.entity.jurisdiction", status = "attributes.entity.status", registered_as = "attributes.entity.registeredAs", city = "attributes.entity.legalAddress.city" }
+classes = ["registry"]
+direct = true
+sample = { q = "Costco Wholesale" }
+expect = "(?i)costco"

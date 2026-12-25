@@ -1,0 +1,31 @@
+title = "Common Crawl"
+about = "Which pages of a site the open web archive holds, and its list of crawls."
+home = "https://commoncrawl.org"
+licence = "Common Crawl terms; page content belongs to its owners"
+terms = "https://commoncrawl.org/terms-of-use"
+rate_ms = 1500
+
+[[op]]
+id = "crawls"
+about = "The crawls, newest first."
+url = "https://index.commoncrawl.org/collinfo.json"
+items = ""
+title = "{name}: {id}"
+link = "https://index.commoncrawl.org/{id}/"
+text = "Common Crawl crawl {id}, {name}, from {from|max:10} to {to|max:10}."
+date = "{to}"
+fields = { id = "id", from = "from", to = "to" }
+triggers = ["(?i)\\bcommon crawl\\b"]
+direct = true
+expect = "CC-MAIN"
+
+[[op]]
+id = "pages"
+about = "Captures of a page or site in one crawl."
+params.url = { about = "Address. End with /* for everything below it." }
+params.crawl = { about = "Crawl id from commoncrawl.crawls." }
+url = "https://index.commoncrawl.org/{crawl}-index?url={url}&output=json&limit={limit}&fl=url,timestamp,status,mime"
+format = "csv"
+items = ""
+title = "{}"
+fields = { capture = "{}" }

@@ -1,0 +1,21 @@
+title = "Marginalia Search"
+about = "An independent index that favours text-heavy, non-commercial sites."
+home = "https://marginalia-search.com"
+licence = "CC BY-NC-SA 4.0"
+terms = "https://about.marginalia-search.com/article/api/"
+rate_ms = 1000
+noncommercial = true
+key = { env = "MARGINALIA_API_KEY", header = "API-Key", need = true, get = "https://about.marginalia-search.com/article/api/" }
+
+[[op]]
+id = "search"
+about = "Search the independent web."
+params.q = { about = "Words." }
+url = "https://api2.marginalia-search.com/search?query={q}&count={limit}"
+items = "results"
+title = "{title}"
+link = "{url}"
+text = "{description}"
+classes = ["any"]
+sample = { q = "linear b" }
+expect = "(?i)linear"

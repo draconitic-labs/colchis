@@ -1,0 +1,45 @@
+title = "eCFR"
+about = "The current Code of Federal Regulations of the United States."
+home = "https://www.ecfr.gov"
+licence = "Public domain"
+terms = "https://www.ecfr.gov/reader-aids/ecfr-developer-resources/rest-api-interactive-documentation"
+rate_ms = 1000
+
+[[op]]
+id = "section"
+about = "The text of one section in force now."
+params.title = { about = "CFR title number, such as 17." }
+params.section = { about = "Section, such as 240.10b-5." }
+params.part = { about = "Part. Taken from the section when empty.", default = "" }
+steps = [{ url = "https://www.ecfr.gov/api/versioner/v1/titles.json", set = { date = "{titles[number=<title>].up_to_date_as_of}" } }]
+url = "https://www.ecfr.gov/api/versioner/v1/full/{date}/title-{title}.xml?section={section}"
+format = "xml"
+items = "DIV8"
+title = "{title} CFR {section}. {HEAD}"
+link = "https://www.ecfr.gov/current/title-{title}/section-{section}"
+text = "{P.*}"
+date = "{date}"
+fields = { source = "CITA.#" }
+triggers = ["(?i)\\b(?P<title>\\d{1,2}) ?C\\.?F\\.?R\\.?(?: ?§| part| section)? ?(?P<section>\\d+\\.\\d+[a-z0-9-]*)"]
+direct = true
+sample = { title = "14", section = "107.9" }
+expect = "10 calendar days"
+
+[[op]]
+id = "search"
+about = "Find sections of federal regulations by words."
+params.q = { about = "Words." }
+url = "https://www.ecfr.gov/api/search/v1/results?query={q}&per_page={limit}&order=relevance&date=current"
+items = "results"
+title = "{hierarchy.title} CFR {hierarchy.section|or:part} {headings.part|html}: {headings.section|html}"
+link = "https://www.ecfr.gov/current/title-{hierarchy.title}/section-{hierarchy.section}"
+text = "{full_text_excerpt|html}"
+date = "{starts_on}"
+classes = ["law"]
+sample = { q = "small unmanned aircraft accident reporting" }
+expect = "107\\.9"
+
+[[read]]
+match = "^https?://(?:www\\.)?ecfr\\.gov/current/title-(\\d+)/(?:.*/)?section-([0-9A-Za-z.-]+)"
+op = "section"
+set = { title = "{1}", section = "{2}" }

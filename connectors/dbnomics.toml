@@ -1,0 +1,31 @@
+title = "DBnomics"
+about = "Economic series from 90 statistics offices and central banks, in one format."
+home = "https://db.nomics.world"
+licence = "Each source's own terms; the platform is open"
+terms = "https://docs.db.nomics.world/web-api/"
+rate_ms = 500
+
+[[op]]
+id = "datasets"
+about = "Find datasets by topic."
+params.q = { about = "Topic, country or source." }
+url = "https://api.db.nomics.world/v22/search?q={q}&limit={limit}"
+items = "results.docs"
+title = "{provider_name}: {name}"
+link = "https://db.nomics.world/{provider_code}/{code}"
+fields = { provider = "provider_code", dataset = "code", series = "nb_series" }
+sample = { q = "unemployment" }
+expect = "(?i)unemployment"
+
+[[op]]
+id = "series"
+about = "The values of one series."
+params.id = { about = "provider/dataset/series, such as BLS/ln/LNS14000000." }
+url = "https://api.db.nomics.world/v22/series/{id|raw}?observations=1"
+items = "series.docs"
+title = "{series_name}"
+link = "https://db.nomics.world/{provider_code}/{dataset_code}/{series_code}"
+date = "{indexed_at}"
+fields = { periods = "period", values = "value", frequency = "@frequency" }
+sample = { id = "BLS/ln/LNS14000000" }
+expect = "values"

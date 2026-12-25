@@ -1,0 +1,21 @@
+title = "Mwmbl"
+about = "A community-built open web index."
+home = "https://mwmbl.org"
+licence = "CC BY-NC-SA 4.0"
+terms = "https://mwmbl.org/terms"
+rate_ms = 2000
+noncommercial = true
+
+[[op]]
+id = "search"
+about = "Search the open web."
+params.q = { about = "Words." }
+url = "https://api.mwmbl.org/api/v1/search/raw?s={q}"
+items = "results"
+title = "{title}"
+link = "{url}"
+text = "{extract}"
+classes = ["any"]
+weight = 0.7
+sample = { q = "rust async runtime" }
+expect = "(?i)async"

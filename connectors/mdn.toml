@@ -1,0 +1,19 @@
+title = "MDN Web Docs"
+about = "Reference for HTML, CSS, JavaScript, HTTP and web APIs."
+home = "https://developer.mozilla.org"
+licence = "CC BY-SA 2.5 or later"
+terms = "https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Attrib_copyright_license"
+rate_ms = 500
+
+[[op]]
+id = "search"
+about = "Find reference pages about the web platform."
+params.q = { about = "Words." }
+url = "https://developer.mozilla.org/api/v1/search?q={q}&locale=en-US&size={limit}"
+items = "documents"
+title = "{title}"
+link = "https://developer.mozilla.org{mdn_url}"
+text = "{summary}"
+classes = ["web"]
+sample = { q = "popovertarget" }
+expect = "(?i)popover"

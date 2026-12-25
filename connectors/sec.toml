@@ -1,0 +1,72 @@
+title = "SEC EDGAR"
+about = "US company filings and the numbers inside them."
+home = "https://www.sec.gov"
+licence = "Public domain"
+terms = "https://www.sec.gov/about/developer-resources"
+rate_ms = 250
+
+[[op]]
+id = "filings"
+about = "Full-text search of filings since 2001."
+params.q = { about = "Words or a \"quoted phrase\"." }
+params.forms = { about = "Form types, such as 10-K,8-K. Empty for all.", default = "" }
+url = "https://efts.sec.gov/LATEST/search-index?q={q}&forms={forms}"
+items = "hits.hits"
+title = "{_source.display_names.0} {_source.form}"
+link = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={_source.ciks.0}&type={_source.form}"
+date = "{_source.file_date}"
+fields = { form = "_source.form", filed = "_source.file_date", period = "_source.period_ending", document = "_id", companies = "_source.display_names" }
+direct = true
+sample = { q = "\"golden fleece\"", forms = "10-K" }
+expect = "10-K"
+
+[[op]]
+id = "revenue"
+about = "Revenue a company reported in its annual reports, newest first."
+params.q = { about = "Company name or ticker." }
+steps = [{ url = "https://efts.sec.gov/LATEST/search-index?keysTyped={q}", set = { cik = "{hits.hits.0._id}", company = "{hits.hits.0._source.entity}" } }]
+url = "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik|pad:10}/us-gaap/RevenueFromContractWithCustomerExcludingAssessedTax.json"
+items = "units.USD[form=10-K]"
+newest_last = true
+title = "{company} net sales (revenue), {start} to {end}"
+link = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-K"
+text = "{company} reported total net sales (revenue) of ${val} for the period {start} to {end}, in its annual report for fiscal year {fy}, filed {filed}."
+date = "{filed}"
+fields = { usd = "val", from = "start", to = "end", fiscal_year_of_report = "fy", filed = "filed", accession = "accn" }
+triggers = ["(?P<q>[A-Z][\\w&.-]+(?: [A-Z][\\w&.-]+)*)(?:'s|’s)?\\b.{0,30}\\b(?:net sales|revenues?|annual sales)\\b", "\\b(?:net sales|revenues?|annual sales) (?:of|at|for) (?P<q>[A-Z][\\w&.-]+(?: [A-Z][\\w&.-]+)*)"]
+direct = true
+sample = { q = "Apple" }
+expect = "416161000000"
+
+[[op]]
+id = "concept"
+about = "Any reported figure over time, by its US-GAAP tag."
+params.q = { about = "Company name or ticker." }
+params.tag = { about = "Tag, such as NetIncomeLoss, Assets, EarningsPerShareDiluted.", default = "NetIncomeLoss" }
+params.unit = { about = "USD, shares or USD/shares.", default = "USD" }
+steps = [{ url = "https://efts.sec.gov/LATEST/search-index?keysTyped={q}", set = { cik = "{hits.hits.0._id}", company = "{hits.hits.0._source.entity}" } }]
+url = "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik|pad:10}/us-gaap/{tag}.json"
+items = "units.<unit>"
+newest_last = true
+title = "{company} {tag} {start} to {end}"
+link = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}"
+text = "{val} {unit}, {start} to {end}, form {form} filed {filed}."
+date = "{filed}"
+fields = { value = "val", from = "start", to = "end", form = "form", filed = "filed", accession = "accn" }
+sample = { q = "Costco", tag = "Assets" }
+expect = "(?i)costco"
+
+[[op]]
+id = "recent"
+about = "A company's details and its most recent filings."
+params.q = { about = "Company name or ticker." }
+steps = [{ url = "https://efts.sec.gov/LATEST/search-index?keysTyped={q}", set = { cik = "{hits.hits.0._id}" } }]
+url = "https://data.sec.gov/submissions/CIK{cik|pad:10}.json"
+items = ""
+title = "{name}"
+link = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}"
+text = "{sicDescription}. Fiscal year ends {fiscalYearEnd}."
+fields = { tickers = "tickers", exchanges = "exchanges", state = "stateOfIncorporation", forms = "filings.recent.form", dates = "filings.recent.filingDate", accessions = "filings.recent.accessionNumber" }
+direct = true
+sample = { q = "Costco" }
+expect = "COST"

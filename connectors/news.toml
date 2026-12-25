@@ -1,0 +1,22 @@
+title = "GDELT"
+about = "News articles worldwide from the last three months."
+home = "https://www.gdeltproject.org"
+licence = "Free for any use with citation of the GDELT Project"
+terms = "https://www.gdeltproject.org/about.html"
+rate_ms = 5500
+
+[[op]]
+id = "articles"
+about = "Find recent news articles by words. Often busy; one request every five seconds."
+params.q = { about = "Words. Quote phrases." }
+url = "https://api.gdeltproject.org/api/v2/doc/doc?query={q}%20sourcelang:english&mode=ArtList&maxrecords={limit}&format=json&sort=hybridrel"
+items = "articles"
+title = "{title}"
+link = "{url}"
+date = "{seendate}"
+fields = { site = "domain", country = "sourcecountry" }
+classes = ["news"]
+ttl_h = 1
+sample = { q = "earthquake" }
+expect = "(?i)quake"
+

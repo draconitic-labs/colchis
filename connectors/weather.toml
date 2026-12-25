@@ -1,0 +1,27 @@
+title = "US National Weather Service"
+about = "Forecasts for places in the United States."
+home = "https://www.weather.gov"
+licence = "Public domain"
+terms = "https://www.weather.gov/documentation/services-web-api"
+rate_ms = 500
+
+[[op]]
+id = "forecast"
+about = "Seven-day forecast for a US place."
+params.place = { about = "Town and state." }
+steps = [
+  { url = "https://photon.komoot.io/api/?q={place}&limit=1", set = { lat = "{features.0.geometry.coordinates.1}", lon = "{features.0.geometry.coordinates.0}" } },
+  { url = "https://api.weather.gov/points/{lat},{lon}", set = { grid = "{properties.forecast}" } },
+]
+url = "{grid|raw}"
+items = "properties.periods"
+title = "{name}: {shortForecast}, {temperature} {temperatureUnit}"
+link = "https://forecast.weather.gov/MapClick.php?lat={lat}&lon={lon}"
+text = "{detailedForecast}"
+date = "{startTime}"
+fields = { temperature = "temperature", wind = "windSpeed" }
+triggers = ["(?i)\\b(?:weather|forecast)\\b.{0,20}\\b(?:in|for|at)\\s+(?P<place>[A-Z][\\w.]+(?:[ ,]+[A-Z][\\w.]+)*)"]
+direct = true
+ttl_h = 1
+sample = { place = "Boise, Idaho" }
+expect = "temperature"

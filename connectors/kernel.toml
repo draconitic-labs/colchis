@@ -1,0 +1,20 @@
+title = "kernel.org"
+about = "Current Linux kernel releases."
+home = "https://www.kernel.org"
+licence = "Public facts"
+terms = "https://www.kernel.org/releases.json"
+
+[[op]]
+id = "releases"
+about = "Mainline, stable and long-term kernels with release dates."
+url = "https://www.kernel.org/releases.json"
+items = "releases"
+title = "Linux {version} ({moniker})"
+link = "https://www.kernel.org/"
+text = "Linux kernel {moniker} release {version}, released {released.isodate}. End of life: {iseol}."
+date = "{released.isodate}"
+fields = { version = "version", kind = "moniker", released = "released.isodate" }
+triggers = ["(?i)\\blinux kernel\\b.*\\b(?:latest|current|newest|stable|version)\\b", "(?i)\\b(?:latest|current|newest|stable)\\b.*\\b(?:linux )?kernel\\b"]
+direct = true
+ttl_h = 3
+expect = "mainline"

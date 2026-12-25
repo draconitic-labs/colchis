@@ -1,0 +1,410 @@
+//! The only way out to the network. Every request passes the same gates: public addresses only,
+//! robots.txt for pages, one shared rate queue per host, size and time caps, an honest name.
+use crate::robots::Robots;
+use crate::store::Store;
+use std::fmt;
+use std::io::Read;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use ureq::config::Config as UreqConfig;
+use ureq::http::Uri;
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use url::Url;
+
+pub const AGENT: &str = "colchis";
+const PAGE_GAP_MS: i64 = 500;
+
+/// Why a fetch did not return a page. The caller sees `explain` and `advice`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Refusal {
+    BadUrl(String),
+    Private(String),
+    Robots(String),
+    Blocked(u16, String),
+    Login(u16, String),
+    Limited(String, i64),
+    Missing(u16, String),
+    Server(u16, String),
+    Timeout(String),
+    Network(String, String),
+    Unsupported(String),
+    Local(String),
+}
+
+impl Refusal {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Refusal::BadUrl(_) => "bad_url",
+            Refusal::Private(_) => "private_address",
+            Refusal::Robots(_) => "robots_disallow",
+            Refusal::Blocked(..) => "site_refused",
+            Refusal::Login(..) => "login_required",
+            Refusal::Limited(..) => "rate_limited",
+            Refusal::Missing(..) => "not_found",
+            Refusal::Server(..) => "server_error",
+            Refusal::Timeout(_) => "timeout",
+            Refusal::Network(..) => "network_error",
+            Refusal::Unsupported(_) => "unsupported",
+            Refusal::Local(_) => "local_setup",
+        }
+    }
+    /// True when the site itself said no, so trying again or trying harder is wrong.
+    pub fn is_no(&self) -> bool {
+        matches!(self, Refusal::Robots(_) | Refusal::Blocked(..) | Refusal::Login(..))
+    }
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Refusal::BadUrl(u) => write!(f, "Not a usable web address: {u}"),
+            Refusal::Private(h) => write!(f, "{h} is a private or local address, which Colchis never contacts."),
+            Refusal::Robots(h) => write!(f, "{h} asks automated readers to stay out of this path in its robots.txt."),
+            Refusal::Blocked(c, h) => write!(f, "{h} refused an automated reader (HTTP {c} or a bot check)."),
+            Refusal::Login(c, h) => write!(f, "{h} wants a signed-in user (HTTP {c})."),
+            Refusal::Limited(h, s) => write!(f, "{h} is rate limited; try again in {s} s."),
+            Refusal::Missing(c, u) => write!(f, "Nothing at {u} (HTTP {c})."),
+            Refusal::Server(c, h) => write!(f, "{h} failed with HTTP {c}."),
+            Refusal::Timeout(h) => write!(f, "{h} did not answer in time."),
+            Refusal::Network(h, e) => write!(f, "Could not reach {h}: {e}."),
+            Refusal::Unsupported(w) => write!(f, "{w}"),
+            Refusal::Local(w) => write!(f, "{w}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Req<'a> {
+    pub url: &'a str,
+    /// Pages obey robots.txt. Documented APIs are governed by their own terms and `gap_ms`.
+    pub page: bool,
+    pub body: Option<String>,
+    pub headers: Vec<(String, String)>,
+    pub gap_ms: i64,
+    pub max_bytes: u64,
+    pub deadline: Instant,
+}
+
+impl<'a> Req<'a> {
+    pub fn page(url: &'a str, deadline: Instant) -> Self {
+        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, max_bytes: 12_000_000, deadline }
+    }
+    pub fn api(url: &'a str, gap_ms: i64, deadline: Instant) -> Self {
+        Req { page: false, gap_ms, ..Self::page(url, deadline) }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Resp {
+    pub status: u16,
+    pub url: String,
+    pub ctype: String,
+    pub etag: Option<String>,
+    pub modified: Option<String>,
+    pub body: Vec<u8>,
+    pub truncated: bool,
+}
+
+pub struct Net {
+    agent: ureq::Agent,
+    pub store: Arc<Store>,
+    name: String,
+    allow_local: bool,
+}
+
+/// Resolves names, then drops every address that is not on the public internet. The connection
+/// uses exactly the addresses checked here, so a DNS answer cannot change between check and use.
+struct PublicOnly {
+    inner: DefaultResolver,
+    allow_local: bool,
+}
+impl fmt::Debug for PublicOnly {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("PublicOnly")
+    }
+}
+impl Resolver for PublicOnly {
+    fn resolve(&self, uri: &Uri, c: &UreqConfig, t: NextTimeout) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let all = self.inner.resolve(uri, c, t)?;
+        let mut keep = self.empty();
+        for a in all.iter().filter(|a| self.allow_local || is_public(a.ip())) {
+            keep.push(*a);
+        }
+        if keep.is_empty() {
+            return Err(ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "private address")));
+        }
+        Ok(keep)
+    }
+}
+
+pub fn is_public(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => public_v4(v4),
+        IpAddr::V6(v6) => public_v6(v6),
+    }
+}
+fn public_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, c, _] = ip.octets();
+    !(ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_documentation()
+        || a == 0
+        || a >= 224
+        || (a == 100 && (64..128).contains(&b))
+        || (a == 192 && b == 0 && c == 0)
+        || (a == 192 && b == 88 && c == 99)
+        || (a == 198 && (b == 18 || b == 19)))
+}
+fn public_v6(ip: Ipv6Addr) -> bool {
+    let s = ip.segments();
+    // Only global unicast, minus documentation, Teredo and other special blocks, and 6to4,
+    // which can carry a private IPv4 address inside.
+    (s[0] & 0xe000) == 0x2000 && !(s[0] == 0x2001 && (s[1] == 0xdb8 || s[1] < 0x200)) && s[0] != 0x2002 && s[0] != 0x3fff
+}
+
+impl Net {
+    pub fn new(store: Arc<Store>, contact: Option<&str>) -> Net {
+        Self::build(store, contact, false)
+    }
+    /// For offline tests against a server on this machine. Not reachable from the CLI or MCP.
+    #[doc(hidden)]
+    pub fn local_for_tests(store: Arc<Store>) -> Net {
+        Self::build(store, None, true)
+    }
+    fn build(store: Arc<Store>, contact: Option<&str>, allow_local: bool) -> Net {
+        let about = contact.map(|c| c.chars().filter(|c| !c.is_control()).collect::<String>());
+        let name = format!(
+            "Colchis/{} ({})",
+            env!("CARGO_PKG_VERSION"),
+            about.as_deref().unwrap_or("local research tool; one user; obeys robots.txt")
+        );
+        let config = UreqConfig::builder()
+            .proxy(None)
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .user_agent(name.as_str())
+            .max_response_header_size(64 * 1024)
+            .max_idle_connections(16)
+            .timeout_connect(Some(Duration::from_secs(6)))
+            .build();
+        let resolver = PublicOnly { inner: DefaultResolver::default(), allow_local };
+        let agent = ureq::Agent::with_parts(config, DefaultConnector::new(), resolver);
+        Net { agent, store, name, allow_local }
+    }
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn check(&self, raw: &str) -> Result<Url, Refusal> {
+        let url = Url::parse(raw).map_err(|_| Refusal::BadUrl(raw.chars().take(200).collect()))?;
+        let host = url.host_str().unwrap_or("").to_string();
+        if !matches!(url.scheme(), "http" | "https") || host.is_empty() || !url.username().is_empty() || url.password().is_some() {
+            return Err(Refusal::BadUrl(raw.chars().take(200).collect()));
+        }
+        if self.allow_local {
+            return Ok(url);
+        }
+        let literal = match url.host() {
+            Some(url::Host::Ipv4(ip)) => Some(IpAddr::V4(ip)),
+            Some(url::Host::Ipv6(ip)) => Some(IpAddr::V6(ip)),
+            _ => None,
+        };
+        let name = host.trim_end_matches('.').to_ascii_lowercase();
+        let local_name = !name.contains('.') || [".local", ".localhost", ".internal", ".lan", ".home.arpa", ".onion"].iter().any(|s| name.ends_with(s));
+        if literal.map_or(local_name, |ip| !is_public(ip)) {
+            return Err(Refusal::Private(host));
+        }
+        if !matches!(url.port_or_known_default(), Some(80 | 443 | 8080 | 8443)) {
+            return Err(Refusal::Unsupported(format!("Port {} is not a web port Colchis will use.", url.port().unwrap_or(0))));
+        }
+        Ok(url)
+    }
+
+    pub fn robots(&self, url: &Url, deadline: Instant) -> Result<Robots, Refusal> {
+        let origin = url.origin().ascii_serialization();
+        let key = format!("robots:{origin}");
+        if let Some((body, _)) = self.store.raw(&key) {
+            return Ok(Robots::parse(&String::from_utf8_lossy(&body), AGENT));
+        }
+        let at = format!("{origin}/robots.txt");
+        let mut req = Req::api(&at, 0, deadline);
+        req.max_bytes = 512 * 1024;
+        let (text, ttl) = match self.send(&req, 5, &mut |_| Ok(0)) {
+            Ok(r) if r.ctype.contains("html") => (String::new(), 86400),
+            Ok(r) => (String::from_utf8_lossy(&r.body).into_owned(), 86400),
+            // RFC 9309: "unavailable" (4xx) means no rules; "unreachable" (5xx) means stay out.
+            Err(Refusal::Missing(..) | Refusal::Blocked(..) | Refusal::Login(..)) => (String::new(), 86400),
+            Err(Refusal::Server(..)) => ("User-agent: *\nDisallow: /".into(), 1800),
+            Err(e) => return Err(e),
+        };
+        self.store.put_raw(&key, text.as_bytes(), ttl);
+        Ok(Robots::parse(&text, AGENT))
+    }
+
+    pub fn fetch(&self, req: &Req) -> Result<Resp, Refusal> {
+        self.send(req, 6, &mut |url: &Url| {
+            if !req.page {
+                return Ok(req.gap_ms);
+            }
+            let r = self.robots(url, req.deadline)?;
+            let path = &url[url::Position::BeforePath..url::Position::AfterQuery];
+            if !r.allowed(path) {
+                return Err(Refusal::Robots(url.host_str().unwrap_or("").into()));
+            }
+            Ok(req.gap_ms.max((r.delay.unwrap_or(0.0).min(30.0) * 1000.0) as i64))
+        })
+    }
+
+    /// Follow redirects by hand so every hop passes the same checks as the first.
+    fn send(&self, req: &Req, hops: usize, gate: &mut dyn FnMut(&Url) -> Result<i64, Refusal>) -> Result<Resp, Refusal> {
+        let mut url = self.check(req.url)?;
+        let first_host = url.host_str().unwrap_or("").to_string();
+        for _ in 0..hops {
+            let host = url.host_str().unwrap_or("").to_string();
+            if let Some(s) = self.store.held(&host) {
+                return Err(Refusal::Limited(host, s));
+            }
+            let gap = gate(&url)?;
+            if gap > 0 {
+                let wait = Duration::from_millis(self.store.slot(&host, gap) as u64);
+                if Instant::now() + wait >= req.deadline {
+                    self.store.unslot(&host, gap);
+                    return Err(Refusal::Limited(host, wait.as_secs() as i64 + 1));
+                }
+                std::thread::sleep(wait);
+            }
+            let left = req.deadline.saturating_duration_since(Instant::now());
+            if left < Duration::from_millis(50) {
+                return Err(Refusal::Timeout(host));
+            }
+            let mut b = ureq::http::Request::builder().uri(url.as_str()).header("accept-language", "en;q=0.9, *;q=0.5");
+            if !req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept")) {
+                b = b.header("accept", if req.page { "text/html, text/markdown;q=0.9, application/pdf;q=0.8, */*;q=0.5" } else { "*/*" });
+            }
+            // Caller headers can carry a key, so they never follow a redirect to another host.
+            for (k, v) in req.headers.iter().filter(|_| host == first_host) {
+                b = b.header(k, v);
+            }
+            let sent = match &req.body {
+                Some(body) => {
+                    let r = b.method("POST").body(body.as_str()).map_err(|e| Refusal::BadUrl(e.to_string()))?;
+                    self.agent.run(self.agent.configure_request(r).timeout_global(Some(left)).build())
+                }
+                None => {
+                    let r = b.method("GET").body(()).map_err(|e| Refusal::BadUrl(e.to_string()))?;
+                    self.agent.run(self.agent.configure_request(r).timeout_global(Some(left)).build())
+                }
+            };
+            let mut resp = sent.map_err(|e| net_error(&host, e))?;
+            let status = resp.status().as_u16();
+            let head = |k: &str| resp.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
+            if matches!(status, 301 | 302 | 303 | 307 | 308) {
+                let to = head("location").ok_or(Refusal::Server(status, host))?;
+                let next = url.join(&to).map_err(|_| Refusal::BadUrl(to))?;
+                url = self.check(next.as_str())?;
+                continue;
+            }
+            let retry = head("retry-after").and_then(|v| v.trim().parse::<i64>().ok());
+            let mut out = Resp {
+                status,
+                url: url.to_string(),
+                ctype: head("content-type").unwrap_or_default().to_ascii_lowercase(),
+                etag: head("etag"),
+                modified: head("last-modified"),
+                ..Default::default()
+            };
+            let mitigated = head("cf-mitigated").is_some();
+            let mut reader = resp.body_mut().with_config().limit(u64::MAX).reader().take(req.max_bytes + 1);
+            if let Err(e) = reader.read_to_end(&mut out.body)
+                && out.body.is_empty()
+                && status == 200
+            {
+                return Err(Refusal::Network(host, short(&e.to_string())));
+            }
+            if out.body.len() as u64 > req.max_bytes {
+                out.body.truncate(req.max_bytes as usize);
+                out.truncated = true;
+            }
+            if mitigated || bot_check(&out) {
+                return Err(Refusal::Blocked(status, host));
+            }
+            return match status {
+                200..=299 | 304 => Ok(out),
+                401 | 407 => Err(Refusal::Login(status, host)),
+                429 => {
+                    let secs = retry.unwrap_or(30).clamp(1, 3600);
+                    self.store.hold(&host, secs);
+                    Err(Refusal::Limited(host, secs))
+                }
+                403 | 406 | 451 => Err(Refusal::Blocked(status, host)),
+                400..=499 => Err(Refusal::Missing(status, url.to_string())),
+                _ => {
+                    if let Some(s) = retry {
+                        self.store.hold(&host, s.clamp(1, 3600));
+                    }
+                    Err(Refusal::Server(status, host))
+                }
+            };
+        }
+        Err(Refusal::Network(url.host_str().unwrap_or("").into(), "too many redirects".into()))
+    }
+}
+
+/// A page that tests for a human instead of answering. Colchis stops there.
+fn bot_check(r: &Resp) -> bool {
+    if !r.ctype.contains("html") || r.body.len() > 200_000 {
+        return false;
+    }
+    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(20_000)]);
+    let title = head.split("<title").nth(1).and_then(|t| t.split("</title").next()).unwrap_or("");
+    ["Just a moment", "Attention Required", "not a bot", "Are you a robot", "Access Denied", "Verify you are human", "Human Verification", "Bot Verification", "Pardon Our Interruption", "Client Challenge"]
+        .iter()
+        .any(|m| title.contains(m))
+        || ["captcha-delivery.com", "/cdn-cgi/challenge-platform", "px-captcha", "_Incapsula_Resource", "awsWafCookieDomainList"]
+            .iter()
+            .any(|m| head.contains(m) && (r.status != 200 || r.body.len() < 15_000))
+}
+
+fn net_error(host: &str, e: ureq::Error) -> Refusal {
+    match e {
+        ureq::Error::Timeout(_) => Refusal::Timeout(host.into()),
+        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Refusal::Private(host.into()),
+        ureq::Error::HostNotFound => Refusal::Network(host.into(), "no such host".into()),
+        e => Refusal::Network(host.into(), short(&e.to_string())),
+    }
+}
+fn short(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).take(120).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_public_addresses() {
+        for bad in ["127.0.0.1", "10.1.1.1", "192.168.0.1", "172.16.5.5", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "198.18.0.1", "::1", "::", "fe80::1", "fc00::1", "fd00:ec2::254", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:7f00:1::", "2001:db8::1", "2001::1"] {
+            assert!(!is_public(bad.parse().unwrap()), "{bad}");
+        }
+        for good in ["1.1.1.1", "140.82.112.3", "2606:4700::1111", "2a00:1450:4001::1", "2001:4860:4860::8888"] {
+            assert!(is_public(good.parse().unwrap()), "{good}");
+        }
+    }
+    #[test]
+    fn url_gate() {
+        let n = Net::new(Arc::new(Store::memory()), None);
+        for bad in ["http://localhost/", "http://127.1/", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://router.lan/", "http://intranet/", "file:///etc/passwd", "ftp://a.com/", "http://user:pw@example.com/", "http://example.com:22/", "http://metadata.google.internal/"] {
+            assert!(n.check(bad).is_err(), "{bad}");
+        }
+        assert!(n.check("https://example.com/a?b").is_ok());
+    }
+    #[test]
+    fn recognises_bot_checks() {
+        let r = |status, body: &str| Resp { status, ctype: "text/html".into(), body: body.into(), ..Default::default() };
+        assert!(bot_check(&r(403, "<title>Just a moment...</title>")));
+        assert!(bot_check(&r(200, "<title>Making sure you&#39;re not a bot!</title>")));
+        assert!(!bot_check(&r(200, "<title>How to write a bot</title>hello")));
+    }
+}

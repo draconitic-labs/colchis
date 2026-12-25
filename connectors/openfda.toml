@@ -1,0 +1,37 @@
+title = "openFDA"
+about = "US drug labels, recalls and adverse event reports."
+home = "https://open.fda.gov"
+licence = "CC0"
+terms = "https://open.fda.gov/terms/"
+rate_ms = 500
+key = { env = "OPENFDA_API_KEY", query = "api_key", get = "https://open.fda.gov/apis/authentication/" }
+
+[[op]]
+id = "label"
+about = "Current label of a drug: uses, dosing, warnings, interactions."
+params.drug = { about = "Generic or brand name." }
+url = "https://api.fda.gov/drug/label.json?search=(openfda.generic_name:%22{drug}%22+openfda.brand_name:%22{drug}%22)&limit={limit}"
+items = "results"
+title = "{openfda.brand_name.0} ({openfda.generic_name.0}) label"
+link = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={set_id}"
+date = "{effective_time}"
+text = "{boxed_warning.0}"
+fields = { uses = "indications_and_usage.0", dosing = "dosage_and_administration.0", contraindications = "contraindications.0", warnings = "warnings_and_cautions.0", interactions = "drug_interactions.0", maker = "openfda.manufacturer_name.0" }
+triggers = ["(?i)(?:boxed warning|label|contraindications?|side effects?|interactions?)\\b.{0,12}\\b(?:on|of|for|with)\\s+(?:the\\s+)?(?P<drug>[a-z]{5,})", "(?i)\\b(?P<drug>[a-z]{5,})(?:'s)?\\s+(?:boxed warning|drug label|label|contraindications?|side effects)"]
+direct = true
+sample = { drug = "isotretinoin" }
+expect = "(?i)birth defects"
+
+[[op]]
+id = "recalls"
+about = "Drug recalls and enforcement reports, newest first."
+params.q = { about = "Product, company or reason." }
+url = "https://api.fda.gov/drug/enforcement.json?search={q}&sort=report_date:desc&limit={limit}"
+items = "results"
+title = "{product_description|max:160}"
+link = "https://www.accessdata.fda.gov/scripts/ires/index.cfm"
+date = "{report_date}"
+text = "{reason_for_recall}"
+fields = { firm = "recalling_firm", class = "classification", status = "status", number = "recall_number" }
+sample = { q = "metformin" }
+expect = "(?i)metformin"

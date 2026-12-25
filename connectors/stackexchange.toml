@@ -1,0 +1,47 @@
+title = "Stack Exchange"
+about = "Questions and answers on programming and 170 other sites."
+home = "https://stackexchange.com"
+licence = "CC BY-SA 4.0"
+terms = "https://api.stackexchange.com/docs/throttle"
+rate_ms = 500
+key = { env = "STACKEXCHANGE_KEY", query = "key", get = "https://stackapps.com/apps/oauth/register" }
+
+[[op]]
+id = "search"
+about = "Find questions with their best answers."
+params.q = { about = "Words." }
+params.site = { about = "Site name, such as stackoverflow, unix, superuser, math.", default = "stackoverflow" }
+url = "https://api.stackexchange.com/2.3/search/advanced?q={q}&site={site}&pagesize={limit}&order=desc&sort=relevance&answers=1&filter=withbody"
+items = "items"
+title = "{title|html}"
+link = "{link}"
+text = "{body|html|max:600}"
+date = "{last_activity_date|unix}"
+fields = { score = "score", answers = "answer_count", tags = "tags", accepted = "accepted_answer_id" }
+classes = ["code"]
+sample = { q = "processing sorted array faster than unsorted" }
+expect = "(?i)sorted array"
+
+[[op]]
+id = "answers"
+about = "The answers to one question, best first."
+params.id = { about = "Question number." }
+params.site = { about = "Site name.", default = "stackoverflow" }
+url = "https://api.stackexchange.com/2.3/questions/{id}/answers?site={site}&pagesize=4&order=desc&sort=votes&filter=withbody"
+items = "items"
+title = "Answer with {score} votes"
+link = "https://{site}.com/a/{answer_id}"
+text = "{body|html}"
+date = "{last_activity_date|unix}"
+fields = { score = "score", accepted = "is_accepted" }
+sample = { id = "11227809" }
+expect = "(?i)branch predict"
+
+[[read]]
+match = "^https?://(stackoverflow|serverfault|superuser|askubuntu)\\.com/questions/(\\d+)"
+op = "answers"
+set = { site = "{1}", id = "{2}" }
+[[read]]
+match = "^https?://([a-z0-9.]+)\\.stackexchange\\.com/questions/(\\d+)"
+op = "answers"
+set = { site = "{1}", id = "{2}" }

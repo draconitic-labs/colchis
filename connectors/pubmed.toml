@@ -1,0 +1,47 @@
+title = "PubMed"
+about = "Biomedical literature from the US National Library of Medicine."
+home = "https://pubmed.ncbi.nlm.nih.gov"
+licence = "Metadata free to use; abstracts may be under copyright"
+terms = "https://www.ncbi.nlm.nih.gov/books/NBK25497/"
+rate_ms = 400
+key = { env = "NCBI_API_KEY", query = "api_key", get = "https://www.ncbi.nlm.nih.gov/account/settings/" }
+
+[[op]]
+id = "search"
+about = "Find articles by relevance, with abstracts."
+params.q = { about = "Topic." }
+steps = [{ url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={q}&retmax={limit}&sort=relevance&retmode=json&tool=colchis", set = { ids = "{esearchresult.idlist.*}" } }]
+url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={ids}&retmode=xml&tool=colchis"
+format = "xml"
+items = "PubmedArticleSet.PubmedArticle"
+title = "{MedlineCitation.Article.ArticleTitle}"
+link = "https://pubmed.ncbi.nlm.nih.gov/{MedlineCitation.PMID}/"
+text = "{MedlineCitation.Article.Abstract.AbstractText}"
+date = "{MedlineCitation.Article.Journal.JournalIssue.PubDate.Year}-01-01"
+fields = { journal = "MedlineCitation.Article.Journal.Title", pmid = "MedlineCitation.PMID.#", year = "MedlineCitation.Article.Journal.JournalIssue.PubDate.Year" }
+classes = ["medicine"]
+direct = true
+sample = { q = "SELECT trial semaglutide cardiovascular outcomes" }
+expect = "0\\.80"
+
+[[op]]
+id = "article"
+about = "One article by PubMed ID."
+params.id = { about = "PubMed ID." }
+url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={id}&retmode=xml&tool=colchis"
+format = "xml"
+items = "PubmedArticleSet.PubmedArticle"
+title = "{MedlineCitation.Article.ArticleTitle}"
+link = "https://pubmed.ncbi.nlm.nih.gov/{MedlineCitation.PMID}/"
+text = "{MedlineCitation.Article.Abstract.AbstractText}"
+date = "{MedlineCitation.Article.Journal.JournalIssue.PubDate.Year}-01-01"
+fields = { journal = "MedlineCitation.Article.Journal.Title", authors = "MedlineCitation.Article.AuthorList.Author.*.LastName" }
+triggers = ["(?i)\\bpmid:? ?(?P<id>\\d{5,9})"]
+direct = true
+sample = { id = "33567185" }
+expect = "14\\.9"
+
+[[read]]
+match = "^https?://pubmed\\.ncbi\\.nlm\\.nih\\.gov/(\\d+)"
+op = "article"
+set = { id = "{1}" }

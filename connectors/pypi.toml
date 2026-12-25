@@ -1,0 +1,28 @@
+title = "PyPI"
+about = "Python packages."
+home = "https://pypi.org"
+licence = "Public metadata; each package under its own licence"
+terms = "https://docs.pypi.org/api/"
+rate_ms = 300
+
+[[op]]
+id = "package"
+about = "One package: latest version, date, Python versions, summary."
+params.name = { about = "Package name." }
+url = "https://pypi.org/pypi/{name}/json"
+items = ""
+title = "{info.name} {info.version}"
+link = "https://pypi.org/project/{info.name}/"
+text = "{info.summary}. Latest version of {info.name} on PyPI: {info.version}."
+date = "{urls.0.upload_time_iso_8601}"
+fields = { version = "info.version", python = "info.requires_python", licence = "info.license_expression", links = "info.project_urls", requires = "info.requires_dist" }
+triggers = ["(?i)\\b(?P<name>[a-z][a-z0-9_.-]+) (?:on|from) pypi\\b", "(?i)\\b(?P<name>[a-z][a-z0-9_.-]+) python (?:package|library)\\b", "(?i)\\bpip install (?P<name>[a-z][a-z0-9_.-]+)", "(?i)\\bpypi package (?P<name>[a-z][a-z0-9_.-]+)"]
+ttl_h = 1
+direct = true
+sample = { name = "requests" }
+expect = "(?i)requests"
+
+[[read]]
+match = "^https?://pypi\\.org/project/([^/?#]+)"
+op = "package"
+set = { name = "{1}" }
