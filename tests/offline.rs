@@ -72,7 +72,7 @@ fn an_honest_name_and_no_cookies() {
     }
     for h in seen.lock().unwrap().iter() {
         let h = h.to_lowercase();
-        assert!(h.contains("user-agent: colchis/") && !h.contains("mozilla") && !h.contains("cookie:"), "{h}");
+        assert!(h.contains("user-agent: colchis/") && h.contains("automated") && !h.contains("mozilla") && !h.contains("cookie:"), "{h}");
     }
 }
 

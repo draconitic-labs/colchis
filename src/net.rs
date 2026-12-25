@@ -176,7 +176,8 @@ impl Net {
     }
     fn build(store: Arc<Store>, contact: Option<&str>, allow_local: bool) -> Net {
         let about = contact.map(|c| c.chars().filter(|c| !c.is_control()).collect::<String>());
-        let name = format!("Colchis/{} ({})", env!("CARGO_PKG_VERSION"), about.as_deref().unwrap_or("local research tool"));
+        // One name for every site, chosen to say what this is. It is never changed to suit a site.
+        let name = format!("Colchis/{} ({})", env!("CARGO_PKG_VERSION"), about.as_deref().unwrap_or("automated research tool"));
         let config = UreqConfig::builder()
             .proxy(None)
             .max_redirects(0)
