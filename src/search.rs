@@ -249,9 +249,9 @@ impl App {
         }
     }
 
-    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, latest: bool, render: bool, name: String, prior: f32, deadline: Instant) -> Job {
+    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, keys: Vec<String>, latest: bool, render: bool, name: String, prior: f32, deadline: Instant) -> Job {
         let app = self.clone();
-        Box::new(move || match app.seek(&hubs, &terms, latest, render, 5, deadline) {
+        Box::new(move || match app.seek(&hubs, &terms, &keys, latest, render, 5, deadline) {
             Ok(links) => {
                 let found = links.into_iter().map(|(url, title, s)| Found { url, title, via: vec![name.clone()], prior: prior * (0.3 + s), official: true, ..Default::default() }).collect();
                 vec![Out::Asked(name), Out::Found(found)]
@@ -313,6 +313,31 @@ impl App {
         let fresh = classes.iter().any(|c| c == "fresh" || c == "news");
         let mut jobs: Vec<Job> = vec![];
 
+        // What to ask one service, and a shorter form to fall back on.
+        let phrase = |op: &Op| {
+            let mut few = keys.clone();
+            // Names carry the most, then long words.
+            let named = |w: &str| names.iter().any(|n| text::words(n).iter().any(|x| x == w));
+            few.sort_by_key(|w| std::cmp::Reverse(((text::weight(w) + if named(w) { 1.0 } else { 0.0 }) * 100.0) as i32));
+            few.truncate(3);
+            let few = keys.iter().filter(|k| few.contains(k)).cloned().collect::<Vec<_>>().join(" ");
+            let say = match op.ask.as_str() {
+                "raw" => question.clone(),
+                "entity" => match names.iter().max_by_key(|n| n.len()) {
+                    Some(n) => n.clone(),
+                    None => return None,
+                },
+                // Any of the words, best fit first. A long question asked whole matches nothing.
+                "or" => {
+                    let whole = names.iter().filter(|n| n.contains(' ')).map(|n| format!("\"{}\"", text::words(n).join(" ")));
+                    whole.chain(keys.iter().take(12).cloned()).collect::<Vec<_>>().join(" OR ")
+                }
+                "few" if keys.len() > 3 => few.clone(),
+                _ => keys.join(" "),
+            };
+            Some((say, few))
+        };
+
         if o.sites.is_empty() {
             let mut used = HashSet::new();
             for (p, op, vars) in self.library.triggered(&bare) {
@@ -327,26 +352,7 @@ impl App {
                         continue;
                     }
                     let main = if op.params.contains_key("q") { "q" } else { continue };
-                    let mut few = keys.clone();
-                    // Names carry the most, then long words.
-                    let named = |w: &str| names.iter().any(|n| text::words(n).iter().any(|x| x == w));
-                    few.sort_by_key(|w| std::cmp::Reverse(((text::weight(w) + if named(w) { 1.0 } else { 0.0 }) * 100.0) as i32));
-                    few.truncate(3);
-                    let few = keys.iter().filter(|k| few.contains(k)).cloned().collect::<Vec<_>>().join(" ");
-                    let say = match op.ask.as_str() {
-                        "raw" => question.clone(),
-                        "entity" => match names.iter().max_by_key(|n| n.len()) {
-                            Some(n) => n.clone(),
-                            None => continue,
-                        },
-                        // Any of the words, best fit first. A long question asked whole matches nothing.
-                        "or" => {
-                            let whole = names.iter().filter(|n| n.contains(' ')).map(|n| format!("\"{}\"", text::words(n).join(" ")));
-                            whole.chain(keys.iter().take(12).cloned()).collect::<Vec<_>>().join(" OR ")
-                        }
-                        "few" if keys.len() > 3 => few.clone(),
-                        _ => keys.join(" "),
-                    };
+                    let Some((say, few)) = phrase(op) else { continue };
                     if say.is_empty() {
                         continue;
                     }
@@ -365,16 +371,16 @@ impl App {
             let sites = self.atlas.sites(&question);
             for s in sites.iter().take(4) {
                 let name = format!("site:{}", s.names[0].replace('\\', ""));
-                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), latest, render, name, 1.0, first));
+                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), keys.clone(), latest, render, name, 1.0, first));
             }
             // A question that names a company or project: look on its own site.
             if sites.is_empty() && jobs_direct == 0 {
                 let mut longest: Vec<&String> = names.iter().filter(|n| n.len() > 2).collect();
                 longest.sort_by_key(|n| std::cmp::Reverse(n.len()));
                 for n in longest.into_iter().take(1) {
-                    let (app, terms, n) = (self.clone(), q.clone(), n.clone());
+                    let (app, terms, keys, n) = (self.clone(), q.clone(), keys.clone(), n.clone());
                     jobs.push(Box::new(move || match app.website(&n, first) {
-                        Some(site) => app.seek_job(vec![site], terms, latest, render, format!("website of {n}"), 0.9, first)(),
+                        Some(site) => app.seek_job(vec![site], terms, keys, latest, render, format!("website of {n}"), 0.9, first)(),
                         None => vec![],
                     }));
                 }
@@ -409,7 +415,19 @@ impl App {
             }));
         } else {
             for s in &o.sites {
-                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), latest, render, format!("site:{s}"), 1.0, first));
+                let host = host_of(&tidy_url(s));
+                for p in self.library.providers.iter().filter(|p| self.library.ready(p) && host_of(&p.home) == host) {
+                    for op in p.op.iter().filter(|op| op.params.contains_key("q") && !op.classes.is_empty()) {
+                        let Some((say, few)) = phrase(op) else { continue };
+                        let (app, p, op, q) = (self.clone(), p.clone(), op.clone(), q.clone());
+                        jobs.push(Box::new(move || {
+                            let vars = |s: &str| BTreeMap::from([("q".to_string(), s.to_string())]);
+                            let out = app.ask(&p, &op, &vars(&say), &q, 1.0, first);
+                            if say != few && matches!(out.as_slice(), [Out::Asked(_), Out::Found(f)] if f.is_empty()) { app.ask(&p, &op, &vars(&few), &q, 0.7, first) } else { out }
+                        }));
+                    }
+                }
+                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), keys.clone(), latest, render, format!("site:{s}"), 1.0, first));
             }
         }
 
@@ -573,6 +591,7 @@ impl App {
             // Named sites are a promise: nothing from anywhere else.
             let wanted: Vec<String> = o.sites.iter().filter_map(|s| url::Url::parse(&tidy_url(s)).ok()?.host_str().map(|h| h.trim_start_matches("www.").to_string())).collect();
             pool.retain(|f| url::Url::parse(&f.url).ok().and_then(|u| u.host_str().map(str::to_string)).is_some_and(|h| wanted.iter().any(|w| h == *w || h.ends_with(&format!(".{w}")))));
+            pool.iter_mut().for_each(|f| f.official = true);
         }
         if let Some(since) = &o.since {
             pool.retain(|f| f.date.as_ref().is_none_or(|d| d >= since));

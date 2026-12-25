@@ -1,4 +1,5 @@
 //! Colchis: web search, page reading and typed data sources for agents, on your own machine.
+pub mod finder;
 pub mod html;
 pub mod library;
 pub mod mcp;

@@ -79,7 +79,7 @@ fn address_words(url: &str) -> String {
 }
 
 /// How well a link fits a question, from its words and its address.
-fn link_score(q: &[String], url: &str, label: &str) -> f32 {
+pub fn link_score(q: &[String], url: &str, label: &str) -> f32 {
     let both = format!("{label} {}", address_words(url));
     let c = text::coverage(q, &both);
     // Prefer short, specific links: a label that says only what was asked beats a sentence.
@@ -99,11 +99,21 @@ fn locale_or_binary(path: &str) -> bool {
     .is_match(path)
 }
 
+/// A sitemap file for one language that is not English.
+fn foreign(url: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"(?i)[/_.-](de|fr|es|ja|zh|ko|pt|ru|it|pl|tr|nl|ar|cs|sv|da|fi|no|id|vi|th|he|hu|uk|ro)([_-](cn|tw|hk|br|pt|es|mx|fr|ca|de|at|ch|jp|kr|it|419|hans|hant))?([/_.-]|$)").unwrap()
+    })
+    .is_match(url)
+}
+
 impl App {
     /// Rank the links on hub pages (and, if they do not fit, the sitemap) for a question.
-    pub fn seek(&self, hubs: &[String], q: &[String], latest: bool, render: bool, keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
+    pub fn seek(&self, hubs: &[String], q: &[String], keys: &[String], latest: bool, render: bool, keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
         let mut found: Vec<(String, String, f32)> = vec![];
         let mut failed = None;
+        let mut own = vec![];
         // Names in capitals with underscores are nearly always settings of this kind.
         let mut wide = q.to_vec();
         if q.iter().any(|t| t.contains('_')) {
@@ -116,6 +126,7 @@ impl App {
             }
             match self.read(hub, &o) {
                 Ok(p) => {
+                    own.push(p.clone());
                     let fit = text::coverage(q, &format!("{} {}", p.title, p.text.chars().take(200_000).collect::<String>()));
                     found.push((p.url.clone(), p.title.clone(), fit * 0.6));
                     let site = host_of(&p.url);
@@ -140,15 +151,23 @@ impl App {
             }
         }
         let top = |f: &[(String, String, f32)]| f.iter().map(|x| x.2).fold(0.0, f32::max);
+        // The links did not settle it, so ask the site's own search.
+        if top(&found) < 0.8 {
+            for p in own.iter().filter(|p| p.finder.is_some()).take(2) {
+                found.extend(self.ask_site(p, q, keys, deadline));
+            }
+        }
         if top(&found) < 0.5
             && let Some(hub) = hubs.first()
             && failed.as_ref().is_none_or(|(_, e)| !e.is_no())
         {
-            for (u, _) in self.sitemap(hub, 4, 20_000, deadline) {
+            let all: Vec<String> = self.sitemap(hub, 4, 20_000, deadline).into_iter().map(|x| x.0).filter(|u| !skip_link(u)).collect();
+            let words: Vec<String> = all.iter().map(|u| address_words(u)).collect();
+            let rare = text::bm25(q, &words);
+            let top = rare.iter().copied().fold(0.01, f32::max);
+            for (i, u) in all.into_iter().enumerate().filter(|(i, _)| rare[*i] > top * 0.6) {
                 let s = link_score(q, &u, "");
-                if s > 0.25 {
-                    found.push((u, String::new(), s));
-                }
+                found.push((u, String::new(), s.max(0.35 * rare[i] / top + 0.6 * s)));
             }
         }
         if found.is_empty()
@@ -203,7 +222,10 @@ impl App {
                 };
                 let Some(loc) = tag("loc") else { continue };
                 if index {
-                    queue.push_back(loc);
+                    // Other languages repeat the same pages.
+                    if !foreign(&loc) {
+                        queue.push_back(loc);
+                    }
                 } else if out.len() < max {
                     out.push((loc, tag("lastmod").and_then(|d| crate::html::iso_date(&d))));
                 }

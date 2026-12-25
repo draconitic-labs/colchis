@@ -466,8 +466,50 @@ pub fn extract(raw: &str, url: &Url, whole: bool) -> Extracted {
         Some(d) if text.len() < 250 && !text.contains(&d) => format!("{d}\n\n{text}"),
         _ => text,
     };
-    let page = Page { url: url.to_string(), title, text, published: published(&doc, raw), fetched: now(), links, ..Default::default() };
+    let page = Page { url: url.to_string(), title, text, published: published(&doc, raw), fetched: now(), links, finder: finder(&doc, &base), ..Default::default() };
     Extracted { page, needs_js: shell }
+}
+
+/// The search a site offers its readers: a documentation tool's index, or a plain search form.
+fn finder(doc: &Html, base: &Url) -> Option<String> {
+    for s in doc.select(&sel("script[src]")).filter_map(|s| s.value().attr("src")) {
+        if let Some(i) = s.find("_static/").filter(|_| s.contains("doctools.js") || s.contains("documentation_options.js") || s.contains("searchtools.js")) {
+            return Some(format!("sphinx {}", base.join(if i == 0 { "./" } else { &s[..i] }).ok()?));
+        }
+    }
+    if meta(doc, &["generator"]).is_some_and(|g| g.to_lowercase().starts_with("mkdocs")) {
+        let conf: serde_json::Value = doc.select(&sel("script#__config")).next().and_then(|s| serde_json::from_str(&s.text().collect::<String>()).ok())?;
+        let mut root = base.join(&format!("{}/", conf["base"].as_str()?.trim_end_matches('/'))).ok()?;
+        root.set_query(None);
+        return Some(format!("mkdocs {root}"));
+    }
+    for f in doc.select(&sel("form")).filter(|f| f.value().attr("method").is_none_or(|m| m.eq_ignore_ascii_case("get"))) {
+        let mut to = base.join(f.value().attr("action").unwrap_or("")).ok()?;
+        let mut ask = None;
+        let mut rest = vec![];
+        for i in f.select(&sel("input[name]")) {
+            let (name, kind) = (i.value().attr("name").unwrap_or(""), i.value().attr("type").unwrap_or("text").to_ascii_lowercase());
+            if ask.is_none()
+                && (kind == "search"
+                    || kind == "text"
+                        && matches!(name.to_ascii_lowercase().as_str(), "q" | "query" | "s" | "search" | "keys" | "keyword" | "keywords" | "text" | "search_query" | "searchtext" | "term"))
+            {
+                ask = Some(name.to_string());
+            } else if kind == "hidden" {
+                rest.push((name.to_string(), i.value().attr("value").unwrap_or("").to_string()));
+            }
+        }
+        // A form that leaves the site belongs to a search engine, not to the publisher.
+        let site = |u: &Url| u.host_str().map(|h| h.rsplitn(3, '.').take(2).map(str::to_string).collect::<Vec<_>>());
+        if let Some(name) = ask.filter(|_| site(&to) == site(base) && matches!(to.scheme(), "http" | "https")) {
+            to.set_fragment(None);
+            to.query_pairs_mut().clear().extend_pairs(rest);
+            let q: String = url::form_urlencoded::byte_serialize(name.as_bytes()).collect();
+            let start = to.to_string().replace(['{', '}'], "");
+            return Some(format!("form {start}{}{q}={{q}}", if start.ends_with('?') { "" } else { "&" }));
+        }
+    }
+    None
 }
 
 fn tidy(s: &str) -> String {
@@ -533,6 +575,14 @@ mod tests {
     fn deep_nesting_does_not_crash() {
         let h = format!("{}deep", "<div>".repeat(20_000));
         md(&h);
+    }
+    #[test]
+    fn a_site_says_how_to_search_it() {
+        let f = |raw: &str| extract(raw, &Url::parse("https://d.org/3/library/x.html").unwrap(), false).page.finder.unwrap_or_default();
+        assert_eq!(f("<script src='../_static/doctools.js?v=9'></script>"), "sphinx https://d.org/3/");
+        assert_eq!(f("<meta name=generator content='mkdocs-1.6'><script id=__config type=application/json>{\"base\":\"../..\"}</script>"), "mkdocs https://d.org/");
+        assert_eq!(f("<form action=/find><input type=hidden name=lang value=en><input type=search name=words></form>"), "form https://d.org/find?lang=en&words={q}");
+        assert_eq!(f("<form action=https://www.google.com/search><input name=q></form><form method=post><input name=q></form>"), "");
     }
     #[test]
     fn misleading_class_names_do_not_hide_the_page() {

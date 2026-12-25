@@ -33,6 +33,8 @@ pub struct Page {
     /// Outgoing links as (absolute URL, anchor text).
     pub links: Vec<(String, String)>,
     pub note: Option<String>,
+    /// How to ask this site itself: "sphinx BASE", "mkdocs BASE" or "form ADDRESS-WITH-{q}".
+    pub finder: Option<String>,
 }
 
 pub struct Store {
@@ -43,7 +45,7 @@ pub struct Store {
 const SCHEMA: &str = "
 PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-4000;
 CREATE TABLE IF NOT EXISTS pages(id INTEGER PRIMARY KEY, url TEXT UNIQUE, title TEXT, text TEXT,
-  published TEXT, fetched INT, used INT, etag TEXT, modified TEXT, links TEXT, note TEXT);
+  published TEXT, fetched INT, used INT, etag TEXT, modified TEXT, links TEXT, note TEXT, finder TEXT);
 CREATE INDEX IF NOT EXISTS pages_used ON pages(used);
 CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(title, text, content=pages, content_rowid=id, tokenize='porter unicode61');
 CREATE TRIGGER IF NOT EXISTS pi AFTER INSERT ON pages BEGIN INSERT INTO fts(rowid,title,text) VALUES(new.id,new.title,new.text); END;
@@ -55,7 +57,7 @@ CREATE TABLE IF NOT EXISTS raw(key TEXT PRIMARY KEY, body BLOB, fetched INT, exp
 CREATE TABLE IF NOT EXISTS hosts(host TEXT PRIMARY KEY, next_ms INT, hold INT DEFAULT 0);
 ";
 /// Raise this when page extraction changes: pages kept by an older version are read again.
-const EXTRACTOR: i64 = 2;
+const EXTRACTOR: i64 = 3;
 
 impl Store {
     pub fn open(path: &Path, max_mb: u64) -> rusqlite::Result<Store> {
@@ -69,10 +71,13 @@ impl Store {
     }
     fn init(db: Connection, max_mb: u64) -> rusqlite::Result<Store> {
         db.busy_timeout(std::time::Duration::from_secs(10))?;
-        db.execute_batch(SCHEMA)?;
-        if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? != EXTRACTOR {
-            db.execute_batch(&format!("UPDATE pages SET etag=NULL, modified=NULL, fetched=0; PRAGMA user_version={EXTRACTOR};"))?;
+        // Pages kept by an older extractor are read again, so their table simply starts over.
+        let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version != 0 && version != EXTRACTOR {
+            db.execute_batch("DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS pages;")?;
         }
+        db.execute_batch(SCHEMA)?;
+        db.execute_batch(&format!("PRAGMA user_version={EXTRACTOR};"))?;
         Ok(Store { db: Mutex::new(db), max_bytes: max_mb as i64 * 1_000_000 })
     }
     fn db(&self) -> MutexGuard<'_, Connection> {
@@ -82,7 +87,7 @@ impl Store {
     pub fn page(&self, url: &str) -> Option<Page> {
         let db = self.db();
         let page = db
-            .query_row("SELECT url,title,text,published,fetched,etag,modified,links,note FROM pages WHERE url=?", [url], |r| {
+            .query_row("SELECT url,title,text,published,fetched,etag,modified,links,note,finder FROM pages WHERE url=?", [url], |r| {
                 Ok(Page {
                     url: r.get(0)?,
                     title: r.get(1)?,
@@ -93,6 +98,7 @@ impl Store {
                     modified: r.get(6)?,
                     links: serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_default(),
                     note: r.get(8)?,
+                    finder: r.get(9)?,
                 })
             })
             .optional()
@@ -104,9 +110,9 @@ impl Store {
     pub fn put_page(&self, p: &Page) {
         let links = serde_json::to_string(&p.links).unwrap_or_default();
         let done = self.db().execute(
-            "INSERT INTO pages(url,title,text,published,fetched,used,etag,modified,links,note) VALUES(?1,?2,?3,?4,?5,?5,?6,?7,?8,?9)
-             ON CONFLICT(url) DO UPDATE SET title=?2,text=?3,published=?4,fetched=?5,used=?5,etag=?6,modified=?7,links=?8,note=?9",
-            params![p.url, p.title, p.text, p.published, p.fetched, p.etag, p.modified, links, p.note],
+            "INSERT INTO pages(url,title,text,published,fetched,used,etag,modified,links,note,finder) VALUES(?1,?2,?3,?4,?5,?5,?6,?7,?8,?9,?10)
+             ON CONFLICT(url) DO UPDATE SET title=?2,text=?3,published=?4,fetched=?5,used=?5,etag=?6,modified=?7,links=?8,note=?9,finder=?10",
+            params![p.url, p.title, p.text, p.published, p.fetched, p.etag, p.modified, links, p.note, p.finder],
         );
         if done.is_ok() && p.fetched % 16 == 0 {
             self.trim();
