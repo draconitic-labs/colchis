@@ -9,12 +9,13 @@ rate_ms = 500
 id = "search"
 about = "Search articles by words."
 params.q = { about = "Words to look for." }
-url = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={q}&srlimit={limit}&srprop=snippet%7Ctimestamp&format=json&formatversion=2"
-items = "query.search"
+url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch={q}&gsrlimit={limit}&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=max&format=json&formatversion=2"
+items = "query.pages"
+sort = "index"
 title = "{title}"
 link = "https://en.wikipedia.org/wiki/{title|underscore}"
-text = "{snippet|html}"
-date = "{timestamp}"
+text = "{extract|max:2500}"
+date = "{touched}"
 classes = ["any"]
 weight = 0.9
 sample = { q = "golden fleece colchis" }

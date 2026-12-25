@@ -3,6 +3,7 @@ about = "Earthquakes worldwide, minutes after they happen."
 home = "https://earthquake.usgs.gov"
 licence = "Public domain"
 terms = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/"
+primary = true
 rate_ms = 500
 
 [[op]]

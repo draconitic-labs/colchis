@@ -3,6 +3,7 @@ about = "US federal contracts and grants."
 home = "https://www.usaspending.gov"
 licence = "Public domain"
 terms = "https://api.usaspending.gov/"
+primary = true
 rate_ms = 1000
 
 [[op]]

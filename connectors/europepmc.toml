@@ -18,6 +18,7 @@ text = "{abstractText|html}"
 date = "{firstPublicationDate}"
 fields = { authors = "authorString", journal = "journalInfo.journal.title", doi = "doi", pmid = "pmid", pmcid = "pmcid", cited_by = "citedByCount", open = "isOpenAccess" }
 classes = ["medicine"]
+ask = "few"
 direct = true
 sample = { q = "semaglutide STEP 1 once-weekly overweight obesity" }
 expect = "14\\.9"

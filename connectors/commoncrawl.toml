@@ -3,6 +3,7 @@ about = "Which pages of a site the open web archive holds, and its list of crawl
 home = "https://commoncrawl.org"
 licence = "Common Crawl terms; page content belongs to its owners"
 terms = "https://commoncrawl.org/terms-of-use"
+primary = true
 rate_ms = 1500
 
 [[op]]

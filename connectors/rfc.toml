@@ -3,6 +3,7 @@ about = "Internet standards."
 home = "https://www.rfc-editor.org"
 licence = "IETF Trust, free to read and quote"
 terms = "https://datatracker.ietf.org/api/"
+primary = true
 rate_ms = 500
 
 [[op]]

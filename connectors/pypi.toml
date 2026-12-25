@@ -3,6 +3,7 @@ about = "Python packages."
 home = "https://pypi.org"
 licence = "Public metadata; each package under its own licence"
 terms = "https://docs.pypi.org/api/"
+primary = true
 rate_ms = 300
 
 [[op]]

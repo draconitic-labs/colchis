@@ -3,6 +3,7 @@ about = "Reference for HTML, CSS, JavaScript, HTTP and web APIs."
 home = "https://developer.mozilla.org"
 licence = "CC BY-SA 2.5 or later"
 terms = "https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Attrib_copyright_license"
+primary = true
 rate_ms = 500
 
 [[op]]

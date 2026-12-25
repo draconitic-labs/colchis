@@ -3,6 +3,7 @@ about = "Forecasts for places in the United States."
 home = "https://www.weather.gov"
 licence = "Public domain"
 terms = "https://www.weather.gov/documentation/services-web-api"
+primary = true
 rate_ms = 500
 
 [[op]]

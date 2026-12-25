@@ -9,12 +9,12 @@ rate_ms = 250
 id = "website"
 about = "The official website of a company, project, place or person."
 params.q = { about = "Name." }
-steps = [{ url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search={q}&language=en&format=json&limit=1", set = { id = "{search.0.id}", label = "{search.0.label}", what = "{search.0.description|or:item}" } }]
+steps = [{ url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search={q}&language=en&format=json&limit=1", set = { id = "{search.0.id}", label = "{search.0.label}", what = "{search.0.description|or:item}", matched = "{search.0.match.text|or:none}" } }]
 url = "https://www.wikidata.org/w/api.php?action=wbgetclaims&entity={id}&property=P856&format=json"
 items = "claims.P856"
 title = "{label}: {what}"
 link = "{mainsnak.datavalue.value}"
-fields = { website = "mainsnak.datavalue.value", rank = "rank" }
+fields = { matched = "{matched}", website = "mainsnak.datavalue.value", rank = "rank" }
 ttl_h = 720
 sample = { q = "Costco" }
 expect = "costco\\.com"

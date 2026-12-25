@@ -3,6 +3,7 @@ about = "US rules, proposed rules, notices and presidential documents since 1994
 home = "https://www.federalregister.gov"
 licence = "Public domain"
 terms = "https://www.federalregister.gov/reader-aids/developer-resources/rest-api"
+primary = true
 rate_ms = 1000
 
 [[op]]

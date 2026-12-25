@@ -3,6 +3,7 @@ about = "Official records of security flaws."
 home = "https://www.cve.org"
 licence = "Free to use, CVE terms"
 terms = "https://www.cve.org/Legal/TermsOfUse"
+primary = true
 rate_ms = 500
 
 [[op]]

@@ -3,6 +3,7 @@ about = "JavaScript packages."
 home = "https://www.npmjs.com"
 licence = "Public metadata; each package under its own licence"
 terms = "https://docs.npmjs.com/policies/crawlers"
+primary = true
 rate_ms = 500
 
 [[op]]

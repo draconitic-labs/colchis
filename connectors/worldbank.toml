@@ -3,6 +3,7 @@ about = "Development statistics for every country since 1960."
 home = "https://data.worldbank.org"
 licence = "CC BY 4.0"
 terms = "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api-documentation"
+primary = true
 rate_ms = 500
 
 [[op]]

@@ -3,6 +3,7 @@ about = "Rust packages."
 home = "https://crates.io"
 licence = "Public metadata"
 terms = "https://crates.io/data-access"
+primary = true
 rate_ms = 1000
 
 [[op]]

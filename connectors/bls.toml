@@ -3,6 +3,7 @@ about = "US employment, prices and wages."
 home = "https://www.bls.gov"
 licence = "Public domain"
 terms = "https://www.bls.gov/developers/termsOfService.htm"
+primary = true
 rate_ms = 1000
 
 [[op]]

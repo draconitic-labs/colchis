@@ -3,6 +3,7 @@ about = "US company filings and the numbers inside them."
 home = "https://www.sec.gov"
 licence = "Public domain"
 terms = "https://www.sec.gov/about/developer-resources"
+primary = true
 rate_ms = 250
 
 [[op]]

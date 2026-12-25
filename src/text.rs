@@ -97,7 +97,13 @@ pub fn terms(s: &str) -> Vec<String> {
 
 fn bag(s: &str) -> Vec<String> {
     let mut v = vec![];
+    let mut before = String::new();
     for w in words(s) {
+        // "Designed by" and "manufacturer" both answer a question about the maker.
+        if (w == "by" && matches!(before.as_str(), "made" | "designed" | "developed" | "created" | "built" | "manufactured" | "produced")) || matches!(w.as_str(), "manufacturer" | "manufacturers" | "maker" | "manufactures") {
+            v.push("maker".into());
+        }
+        before.clone_from(&w);
         v.push(stem(&w));
         if w.contains(['-', '_', '.', '/']) {
             v.extend(w.split(['-', '_', '.', '/']).filter(|p| p.len() > 1).map(stem));

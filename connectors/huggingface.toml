@@ -3,6 +3,7 @@ about = "AI models, datasets and their cards."
 home = "https://huggingface.co"
 licence = "Each model under its own licence"
 terms = "https://huggingface.co/docs/hub/rate-limits"
+primary = true
 rate_ms = 500
 
 [[op]]

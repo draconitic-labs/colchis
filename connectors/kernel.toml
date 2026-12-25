@@ -3,6 +3,7 @@ about = "Current Linux kernel releases."
 home = "https://www.kernel.org"
 licence = "Public facts"
 terms = "https://www.kernel.org/releases.json"
+primary = true
 
 [[op]]
 id = "releases"

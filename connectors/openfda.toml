@@ -3,6 +3,7 @@ about = "US drug labels, recalls and adverse event reports."
 home = "https://open.fda.gov"
 licence = "CC0"
 terms = "https://open.fda.gov/terms/"
+primary = true
 rate_ms = 500
 key = { env = "OPENFDA_API_KEY", query = "api_key", get = "https://open.fda.gov/apis/authentication/" }
 

@@ -3,6 +3,7 @@ about = "Registered clinical studies worldwide."
 home = "https://clinicaltrials.gov"
 licence = "Public, attribution asked"
 terms = "https://clinicaltrials.gov/about-site/terms-conditions"
+primary = true
 rate_ms = 1200
 
 [[op]]

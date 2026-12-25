@@ -3,6 +3,7 @@ about = "Every Nobel laureate and the reason for the award."
 home = "https://www.nobelprize.org"
 licence = "CC0"
 terms = "https://www.nobelprize.org/about/terms-of-use-for-api-nobelprize-org-and-data-nobelprize-org/"
+primary = true
 rate_ms = 500
 
 [[op]]

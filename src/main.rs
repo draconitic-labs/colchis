@@ -4,7 +4,7 @@ use std::process::ExitCode;
 const HELP: &str = "\
 colchis: web search, page reading and typed data sources for agents
 
-  colchis search <question> [--site HOST/PATH]... [--limit N] [--tokens N] [--since DATE] [--class NAME]...
+  colchis search <question> [--sites HOST/PATH,...] [--limit N] [--tokens N] [--since DATE] [--class NAME]...
   colchis read <url>... [--find WORDS] [--tokens N] [--offset N] [--whole] [--fresh] [--render]
   colchis map <site> [words] [--limit N]
   colchis crawl <url> [--limit N] [--depth N] [--wide]
@@ -25,23 +25,37 @@ struct Args {
     flags: Vec<(String, String)>,
 }
 impl Args {
-    fn parse(raw: impl Iterator<Item = String>) -> Args {
+    fn parse(raw: impl Iterator<Item = String>) -> Result<Args, String> {
         let mut a = Args { words: vec![], flags: vec![] };
         let mut raw = raw.peekable();
         while let Some(w) = raw.next() {
             match w.strip_prefix("--") {
                 Some(f) if ["json", "whole", "fresh", "render", "wide"].contains(&f) => a.flags.push((f.into(), "1".into())),
-                Some(f) => a.flags.push(match f.split_once('=') {
-                    Some((k, v)) => (k.into(), v.into()),
-                    None => (f.into(), raw.next().unwrap_or_default()),
-                }),
+                Some(f) => {
+                    let (k, v) = match f.split_once('=') {
+                        Some((k, v)) => (k.to_string(), v.to_string()),
+                        None => (f.to_string(), raw.next().unwrap_or_default()),
+                    };
+                    // A misspelt option must not be dropped in silence.
+                    let k = match k.as_str() {
+                        "site" => "sites",
+                        "classes" => "class",
+                        "max-tokens" => "tokens",
+                        k if ["sites", "class", "limit", "tokens", "since", "find", "offset", "depth"].contains(&k) => k,
+                        _ => return Err(format!("unknown option --{k}; see colchis help")),
+                    };
+                    a.flags.push((k.into(), v));
+                }
                 None => a.words.push(w),
             }
         }
-        a
+        Ok(a)
     }
     fn all(&self, k: &str) -> Vec<String> {
         self.flags.iter().filter(|f| f.0 == k).map(|f| f.1.clone()).collect()
+    }
+    fn list(&self, k: &str) -> Vec<String> {
+        self.all(k).iter().flat_map(|v| v.split(',')).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect()
     }
     fn num(&self, k: &str, d: usize) -> usize {
         self.all(k).last().and_then(|v| v.parse().ok()).unwrap_or(d)
@@ -54,7 +68,10 @@ impl Args {
 fn main() -> ExitCode {
     let mut raw = std::env::args().skip(1);
     let cmd = raw.next().unwrap_or_default();
-    let a = Args::parse(raw);
+    let a = match Args::parse(raw) {
+        Ok(a) => a,
+        Err(e) => return fail(&e),
+    };
     if matches!(cmd.as_str(), "" | "help" | "--help" | "-h") {
         say(&format!("{HELP}"));
         return ExitCode::SUCCESS;
@@ -82,8 +99,8 @@ fn main() -> ExitCode {
     let tool = match cmd.as_str() {
         "search" | "papers" | "code" | "law" => {
             set("question", joined.into());
-            set("sites", a.all("site").into());
-            let mut classes = a.all("class");
+            set("sites", a.list("sites").into());
+            let mut classes = a.list("class");
             classes.extend(match cmd.as_str() {
                 "papers" => Some("paper".to_string()),
                 "search" => None,

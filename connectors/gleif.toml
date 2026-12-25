@@ -3,6 +3,7 @@ about = "Legal entities worldwide: official names, addresses, status."
 home = "https://www.gleif.org"
 licence = "CC0"
 terms = "https://www.gleif.org/en/lei-data/gleif-api"
+primary = true
 rate_ms = 1000
 
 [[op]]

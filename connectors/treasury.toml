@@ -3,6 +3,7 @@ about = "US federal debt, interest rates and exchange rates."
 home = "https://fiscaldata.treasury.gov"
 licence = "Public domain"
 terms = "https://fiscaldata.treasury.gov/api-documentation/"
+primary = true
 rate_ms = 500
 
 [[op]]

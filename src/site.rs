@@ -75,6 +75,10 @@ impl Atlas {
     }
 }
 
+fn has_version(s: &str) -> bool {
+    s.split_whitespace().any(|w| w.trim_start_matches('v').split('.').take(2).filter(|p| !p.is_empty() && p.len() < 5 && p.bytes().all(|b| b.is_ascii_digit())).count() == 2)
+}
+
 fn address_words(url: &str) -> String {
     Url::parse(url).map(|u| u.path().replace(['/', '-', '_', '.', '+'], " ") + " " + u.query().unwrap_or("")).unwrap_or_default()
 }
@@ -102,7 +106,7 @@ fn locale_or_binary(path: &str) -> bool {
 
 impl App {
     /// Rank the links on hub pages (and, if they do not fit, the sitemap) for a question.
-    pub fn seek(&self, hubs: &[String], q: &[String], keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
+    pub fn seek(&self, hubs: &[String], q: &[String], latest: bool, keep: usize, deadline: Instant) -> Result<Vec<(String, String, f32)>, (String, Refusal)> {
         let mut found: Vec<(String, String, f32)> = vec![];
         let mut failed = None;
         // Names in capitals with underscores are nearly always settings of this kind.
@@ -126,8 +130,14 @@ impl App {
                     let words: Vec<String> = near.iter().map(|(u, l)| format!("{l} {}", address_words(u))).collect();
                     let rare = text::bm25(&wide, &words);
                     let top = rare.iter().copied().fold(0.01, f32::max);
+                    let mut versions = 0;
                     for (i, (u, label)) in near.into_iter().enumerate() {
-                        let fit = link_score(q, u, label);
+                        let mut fit = link_score(q, u, label);
+                        // On a news or release page the first link that names a version is the newest.
+                        if latest && versions < 3 && has_version(label) {
+                            fit += 0.5 / (1 << versions) as f32;
+                            versions += 1;
+                        }
                         found.push((u.clone(), label.clone(), fit.max(0.35 * rare[i] / top + 0.6 * fit)));
                     }
                 }

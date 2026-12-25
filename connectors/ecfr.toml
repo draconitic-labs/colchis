@@ -3,6 +3,7 @@ about = "The current Code of Federal Regulations of the United States."
 home = "https://www.ecfr.gov"
 licence = "Public domain"
 terms = "https://www.ecfr.gov/reader-aids/ecfr-developer-resources/rest-api-interactive-documentation"
+primary = true
 rate_ms = 1000
 
 [[op]]

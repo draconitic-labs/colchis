@@ -61,6 +61,8 @@ pub struct Report {
     pub asked: Vec<String>,
     /// Share of the question's words found in the best result, 0 to 1. Low means: rephrase.
     pub coverage: f32,
+    /// Question words that no result mentions.
+    pub missing: Vec<String>,
     pub millis: u128,
 }
 
@@ -201,7 +203,7 @@ impl App {
                     .flat_map(|(i, r)| {
                         let prior = prior * o.weight.unwrap_or(1.0) / (1.0 + i as f32 * 0.25);
                         // The whole document is a second candidate, opened only if it looks useful.
-                        let whole = (!r.full.is_empty() && i < 2).then(|| Found { title: r.title.clone(), url: r.full.clone(), snippet: r.text.clone(), date: r.date.clone(), via: vec![name.clone()], prior, official: true, ..Default::default() });
+                        let whole = (!r.full.is_empty() && i < 2).then(|| Found { title: r.title.clone(), url: r.full.clone(), snippet: r.text.clone(), date: r.date.clone(), via: vec![name.clone()], prior, official: p.primary, ..Default::default() });
                         let record = Found {
                         snippet: if o.direct { library::render(&r) } else { r.text.clone() },
                         title: r.title,
@@ -210,7 +212,7 @@ impl App {
                         via: vec![name.clone()],
                         prior,
                         direct: o.direct,
-                        official: o.direct,
+                        official: p.primary,
                         triggered,
                         ..Default::default()
                         };
@@ -225,9 +227,9 @@ impl App {
         }
     }
 
-    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, name: String, prior: f32, deadline: Instant) -> Job {
+    fn seek_job(self: &Arc<Self>, hubs: Vec<String>, terms: Vec<String>, latest: bool, name: String, prior: f32, deadline: Instant) -> Job {
         let app = self.clone();
-        Box::new(move || match app.seek(&hubs, &terms, 5, deadline) {
+        Box::new(move || match app.seek(&hubs, &terms, latest, 5, deadline) {
             Ok(links) => {
                 let found = links.into_iter().map(|(url, title, s)| Found { url, title, via: vec![name.clone()], prior: prior * (0.3 + s), official: true, ..Default::default() }).collect();
                 vec![Out::Asked(name), Out::Found(found)]
@@ -236,12 +238,46 @@ impl App {
         })
     }
 
+    /// The official website of a named thing: Wikidata's answer when the name truly matches,
+    /// otherwise the obvious address, if the page there bears the name.
+    fn website(&self, name: &str, deadline: Instant) -> Option<String> {
+        let one = name.split(' ').next().unwrap_or("");
+        let p = self.library.provider("wikidata")?;
+        let op = p.op.iter().find(|o| o.id == "website")?;
+        let o = ReadOpts { max_age: 7 * 86_400, whole: false, deadline };
+        for n in if one == name { vec![name] } else { vec![name, one] } {
+            let Ok(a) = self.library.call(&self.net, p, op, &BTreeMap::from([("q".to_string(), n.to_string())]), 5, deadline) else { continue };
+            let same = |r: &library::Record| r.fields.get("matched").and_then(|m| m.as_str()).is_some_and(|m| m.eq_ignore_ascii_case(n));
+            let live = |r: &&library::Record| r.url.starts_with("http") && same(r) && r.fields.get("rank").and_then(|v| v.as_str()) != Some("deprecated");
+            let best = a.records.iter().filter(live).max_by_key(|r| r.fields.get("rank").and_then(|v| v.as_str()) == Some("preferred"));
+            if let Some(url) = best.map(|r| r.url.clone())
+                && !matches!(self.read(&url, &o), Err(Refusal::Network(..) | Refusal::Missing(..)))
+            {
+                return Some(url);
+            }
+        }
+        let bare: String = name.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == '-').collect();
+        if bare.len() < 4 || name.split(' ').count() > 2 {
+            return None;
+        }
+        ["com", "org"].iter().map(|t| format!("https://{bare}.{t}/")).find(|u| match self.read(u, &o) {
+            Ok(p) => p.title.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == '-').collect::<String>().contains(&bare),
+            Err(_) => false,
+        })
+    }
+
     pub fn search(self: &Arc<Self>, question: &str, o: &SearchOpts) -> Report {
         let begun = Instant::now();
         let question: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(600).collect();
         let end = begun + Duration::from_secs(o.seconds.clamp(3, 60));
         let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * 0.45);
-        let q = text::terms(&question);
+        let mut q = text::terms(&question);
+        // "Who makes X" is only answered by text that names a maker.
+        let low = question.to_lowercase();
+        if ["who makes", "who made", "who manufactures", "who builds", "who built", "who developed", "who designed", "who created", "who invented"].iter().any(|w| low.contains(w)) {
+            q.push("maker".into());
+        }
+        let latest = [" latest", " newest", " current", " most recent"].iter().any(|w| format!(" {low}").contains(w)) && ["version", "release", "stable"].iter().any(|w| low.contains(w));
         let figure = text::wants_figure(&question);
         let keys = keywords(&question);
         let names = entities(&question);
@@ -259,30 +295,32 @@ impl App {
                 let (app, p, op, q) = (self.clone(), p.clone(), op.clone(), q.clone());
                 jobs.push(Box::new(move || app.ask(&p, &op, &vars, &q, 1.3, end)));
             }
+            let jobs_direct = jobs.len();
             for p in self.library.providers.iter().filter(|p| self.library.ready(p)) {
                 for op in p.op.iter().filter(|op| op.classes.iter().any(|c| c == "any" || classes.contains(c))) {
                     if used.contains(&(p.id.clone(), op.id.clone())) {
                         continue;
                     }
                     let main = if op.params.contains_key("q") { "q" } else { continue };
-                    let say = match op.ask.as_str() {
-                        "raw" => question.clone(),
-                        "entity" => match names.iter().max_by_key(|n| n.len()) {
-                            Some(n) => n.clone(),
-                            None => continue,
-                        },
-                        _ => keys.join(" "),
-                    };
-                    if say.is_empty() {
-                        continue;
-                    }
-                    let retry = (op.ask.is_empty() || op.ask == "terms") && keys.len() > 3;
                     let mut few = keys.clone();
                     // Names carry the most, then long words.
                     let named = |w: &str| names.iter().any(|n| text::words(n).iter().any(|x| x == w));
                     few.sort_by_key(|w| std::cmp::Reverse(((text::weight(w) + if named(w) { 1.0 } else { 0.0 }) * 100.0) as i32));
                     few.truncate(3);
                     let few = keys.iter().filter(|k| few.contains(k)).cloned().collect::<Vec<_>>().join(" ");
+                    let say = match op.ask.as_str() {
+                        "raw" => question.clone(),
+                        "entity" => match names.iter().max_by_key(|n| n.len()) {
+                            Some(n) => n.clone(),
+                            None => continue,
+                        },
+                        "few" if keys.len() > 3 => few.clone(),
+                        _ => keys.join(" "),
+                    };
+                    if say.is_empty() {
+                        continue;
+                    }
+                    let retry = (op.ask.is_empty() || op.ask == "terms") && keys.len() > 3;
                     let (app, p, op, q) = (self.clone(), p.clone(), op.clone(), q.clone());
                     jobs.push(Box::new(move || {
                         let vars = |s: &str| BTreeMap::from([(main.to_string(), s.to_string())]);
@@ -297,21 +335,17 @@ impl App {
             let sites = self.atlas.sites(&question);
             for s in sites.iter().take(4) {
                 let name = format!("site:{}", s.names[0].replace('\\', ""));
-                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), name, 1.0, first));
+                jobs.push(self.seek_job(s.hubs.clone(), q.clone(), latest, name, 1.0, first));
             }
-            // Wikidata knows the official website of most named things.
-            if let Some((p, op)) = self.library.provider("wikidata").and_then(|p| Some((p.clone(), p.op.iter().find(|o| o.id == "website")?.clone()))) {
+            // A question that names a company or project: look on its own site.
+            if sites.is_empty() && jobs_direct == 0 {
                 let mut longest: Vec<&String> = names.iter().filter(|n| n.len() > 2).collect();
                 longest.sort_by_key(|n| std::cmp::Reverse(n.len()));
-                for n in longest.into_iter().take(if sites.is_empty() { 2 } else { 1 }) {
-                    let (app, p, op, terms, n) = (self.clone(), p.clone(), op.clone(), q.clone(), n.clone());
-                    jobs.push(Box::new(move || {
-                        // "MSI PRO Z690-A WIFI" is unknown, but its first word is a maker.
-                        let tries = [n.as_str(), n.split(' ').next().unwrap_or("")];
-                        let ask = |s: &str| app.library.call(&app.net, &p, &op, &BTreeMap::from([("q".to_string(), s.to_string())]), 1, first).ok();
-                        let Some(a) = ask(tries[0]).or_else(|| (tries[1] != tries[0]).then(|| ask(tries[1])).flatten()) else { return vec![] };
-                        let Some(site) = a.records.first().map(|r| r.url.clone()).filter(|u| u.starts_with("http")) else { return vec![] };
-                        app.seek_job(vec![site], terms, format!("website of {n}"), 0.8, first)()
+                for n in longest.into_iter().take(2) {
+                    let (app, terms, n) = (self.clone(), q.clone(), n.clone());
+                    jobs.push(Box::new(move || match app.website(&n, first) {
+                        Some(site) => app.seek_job(vec![site], terms, latest, format!("website of {n}"), 0.9, first)(),
+                        None => vec![],
                     }));
                 }
             }
@@ -324,7 +358,7 @@ impl App {
             }));
         } else {
             for s in &o.sites {
-                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), format!("site:{s}"), 1.0, first));
+                jobs.push(self.seek_job(vec![tidy_url(s)], q.clone(), latest, format!("site:{s}"), 1.0, first));
             }
         }
 
@@ -402,6 +436,10 @@ impl App {
                     match app.read(&f.url, &ReadOpts { max_age, whole: false, deadline: end }) {
                         Ok(p) => {
                             let passages = text::best(&p.text, &p.title, &q, figure, 4);
+                            if p.note.as_ref().is_some_and(|n| n.contains("JavaScript")) && f.official && passages.is_empty() {
+                                let why = "The page builds its text with JavaScript, so it could not be searched.".to_string();
+                                return vec![Out::Miss(Miss { what: f.url.clone(), code: "needs_javascript".into(), why, advice: Some("Use read with render set to true.".into()) })];
+                            }
                             let next = if f.official {
                                 let mut l: Vec<_> = p.links.iter().map(|(u, t)| (text::coverage(&q, &format!("{t} {}", u.replace(['/', '-', '_', '.'], " "))), u, t)).filter(|x| x.0 > 0.45 && !crate::site::skip_link(x.1)).collect();
                                 l.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -439,6 +477,8 @@ impl App {
         }
 
         self.finish(&mut report, pool, &q, figure, o);
+        let typed = text::words(&question);
+        report.missing = report.missing.iter().map(|t| if t == "maker" { "the maker".into() } else { typed.iter().find(|w| text::stem(w) == *t).unwrap_or(t).clone() }).collect();
         report.millis = begun.elapsed().as_millis();
         report
     }
@@ -450,6 +490,11 @@ impl App {
     }
 
     fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, o: &SearchOpts) {
+        if !o.sites.is_empty() {
+            // Named sites are a promise: nothing from anywhere else.
+            let wanted: Vec<String> = o.sites.iter().filter_map(|s| url::Url::parse(&tidy_url(s)).ok()?.host_str().map(|h| h.trim_start_matches("www.").to_string())).collect();
+            pool.retain(|f| url::Url::parse(&f.url).ok().and_then(|u| u.host_str().map(str::to_string)).is_some_and(|h| wanted.iter().any(|w| h == *w || h.ends_with(&format!(".{w}")))));
+        }
         if let Some(since) = &o.since {
             pool.retain(|f| f.date.as_ref().is_none_or(|d| d >= since));
         }
@@ -467,21 +512,21 @@ impl App {
         let bodies: Vec<String> = pool.iter().map(|f| format!("{} {}", f.title, f.passages.iter().take(2).map(|p| format!("{} {}", p.heading, p.text)).collect::<Vec<_>>().join(" "))).collect();
         let bm = text::bm25(q, &bodies);
         let top = bm.iter().copied().fold(0.01, f32::max);
+        // Words count only when one passage holds them together; a long page mentions everything.
+        let cover: Vec<f32> = pool.iter().map(|f| f.passages.iter().map(|p| text::coverage(q, &format!("{} {} {}", f.title, p.heading, p.text))).fold(0.0, f32::max)).collect();
         let mut hits: Vec<Hit> = pool
             .iter()
             .enumerate()
             .map(|(i, f)| {
-                let cover = text::coverage(q, &bodies[i]);
-                let score = cover + 0.5 * bm[i] / top + 0.3 * f.prior.min(1.6) + if f.official { 0.2 } else { 0.0 } + if f.triggered { 0.5 } else { 0.0 } + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 };
+                let score = cover[i] + 0.5 * bm[i] / top + 0.3 * f.prior.min(1.6) + if f.official { 0.2 } else { 0.0 } + if f.triggered && f.official { 0.5 } else if f.triggered { 0.2 } else { 0.0 } + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 };
                 Hit { title: f.title.clone(), url: f.url.clone(), date: f.date.clone(), via: f.via.clone(), standing: if f.official { "official".into() } else { String::new() }, score, ..Default::default() }
             })
             .collect();
         let mut order: Vec<usize> = (0..hits.len()).collect();
         order.sort_by(|a, b| hits[*b].score.total_cmp(&hits[*a].score));
-        let cover: Vec<f32> = bodies.iter().map(|b| text::coverage(q, b)).collect();
         report.coverage = order.first().map_or(0.0, |i| if pool[*i].triggered { cover[*i].max(0.6) } else { cover[*i] });
-        // Leave out what merely shares a word: better four good results than six padded ones.
-        let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.55).max(0.25);
+        // Leave out what merely shares a word. An empty answer is more useful than a wrong page.
+        let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.6).max(0.5);
         order.retain(|i| pool[*i].triggered || cover[*i] >= floor);
         // Fill the token budget from the top, skipping passages already shown.
         let mut budget = o.max_tokens.max(200);
@@ -518,6 +563,9 @@ impl App {
                 report.hits.push(std::mem::take(&mut hits[i]));
             }
         }
+        // Name the words of the question that no result mentions, so a near miss is not taken for an answer.
+        let said = report.hits.iter().map(|h| format!("{} {}", h.title, h.passages.iter().map(|p| format!("{} {} ", p.heading, p.text)).collect::<String>())).collect::<String>();
+        report.missing = q.iter().filter(|t| text::coverage(std::slice::from_ref(t), &said) == 0.0).cloned().collect();
         // Say no more about failures than helps: the ones that hit likely sources.
         let good = report.coverage > 0.6;
         report.misses.retain(|m| m.code != "not_found" && !(good && m.code == "rate_limited"));

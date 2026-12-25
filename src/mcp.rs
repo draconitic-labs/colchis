@@ -147,9 +147,13 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                 );
             }
             if r.hits.is_empty() {
-                out += "Nothing found. Try other words, or name a likely site in `sites`.\n";
-            } else if r.coverage < 0.5 {
-                out += "Weak match: the best result covers less than half of the question's words. Rephrase, or name a likely site in `sites`.\n";
+                out += &if o.sites.is_empty() {
+                    "Nothing found that answers this. Colchis has no index of the whole web, so name the site that would publish the answer in `sites`.\n".to_string()
+                } else {
+                    format!("Nothing on {} matched. Try map to see its pages, other words, or search without `sites`.\n", o.sites.join(", "))
+                };
+            } else if !r.missing.is_empty() {
+                out += &format!("No result mentions: {}. Check that the passages really answer the question.\n", r.missing.join(", "));
             }
             if !r.misses.is_empty() {
                 out += &format!("Not available:\n{}\n", r.misses.iter().map(miss_line).collect::<Vec<_>>().join("\n"));

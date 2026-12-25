@@ -30,6 +30,9 @@ pub struct Provider {
     /// The data may only be used non-commercially.
     #[serde(default)]
     pub noncommercial: bool,
+    /// The provider publishes these facts itself, rather than collecting them from others.
+    #[serde(default)]
+    pub primary: bool,
     pub key: Option<Key>,
     #[serde(default)]
     pub op: Vec<Op>,
@@ -70,6 +73,8 @@ pub struct Op {
     pub items: String,
     /// The list is oldest first, so read it from the end.
     pub newest_last: bool,
+    /// Path to a number that orders the list, lowest first.
+    pub sort: String,
     pub title: String,
     pub link: String,
     pub text: String,
@@ -272,6 +277,9 @@ impl Library {
             [Value::Null] => vec![],
             other => other.to_vec(),
         };
+        if !o.sort.is_empty() {
+            items.sort_by_key(|i| path(i, &o.sort).first().and_then(|v| v.as_i64()).unwrap_or(i64::MAX));
+        }
         if o.newest_last {
             items.reverse();
         }
@@ -441,6 +449,7 @@ pub fn fill(t: &str, item: &Value, vars: &BTreeMap<String, String>, in_url: bool
                 "pad" => format!("{v:0>width$}", width = arg.parse().unwrap_or(0)),
                 "max" => v.chars().take(arg.parse().unwrap_or(500)).collect(),
                 "last" => v.rsplit(if arg.is_empty() { "/" } else { arg }).next().unwrap_or("").to_string(),
+                "first" => v.split(", ").next().unwrap_or("").to_string(),
                 "cut" => v.replace(arg, ""),
                 "digits" => v.chars().filter(char::is_ascii_digit).collect(),
                 // Require every word: "a b" with prefix "all:" becomes "all:a AND all:b".

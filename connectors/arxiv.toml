@@ -3,6 +3,7 @@ about = "Preprints in physics, mathematics, computer science and nearby fields."
 home = "https://arxiv.org"
 licence = "Metadata CC0; papers under each author's licence"
 terms = "https://info.arxiv.org/help/api/tou.html"
+primary = true
 rate_ms = 3000
 
 [[op]]
