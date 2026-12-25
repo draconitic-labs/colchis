@@ -352,6 +352,7 @@ impl Net {
                     Err(Refusal::Limited(host, secs))
                 }
                 403 | 406 | 451 => Err(Refusal::Blocked(status, host)),
+                400..=499 if status != 404 && api_error(&out).is_some() => Err(Refusal::Unsupported(format!("{host} answered: \"{}\"", api_error(&out).unwrap_or_default()))),
                 400..=499 => Err(Refusal::Missing(status, url.to_string())),
                 _ => {
                     if let Some(s) = retry {
@@ -363,6 +364,13 @@ impl Net {
         }
         Err(Refusal::Network(url.host_str().unwrap_or("").into(), "too many redirects".into()))
     }
+}
+
+/// The reason an API gives in its own words. Some report a spent quota as a plain bad request.
+fn api_error(r: &Resp) -> Option<String> {
+    let v: serde_json::Value = r.ctype.contains("json").then(|| serde_json::from_slice(&r.body).ok())??;
+    let e = ["error_message", "message", "error"].iter().find_map(|k| v.get(k)?.as_str().or(v[k]["message"].as_str()))?;
+    Some(short(e)).filter(|e| !e.is_empty())
 }
 
 /// A page that tests for a human instead of answering. Colchis stops there.
@@ -408,6 +416,13 @@ fn short(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_api_says_why_in_its_own_words() {
+        let f = |body: &str| api_error(&Resp { status: 400, url: String::new(), ctype: "application/json".into(), etag: None, modified: None, body: body.into(), truncated: false });
+        assert_eq!(f(r#"{"error_id":502,"error_message":"too many requests from this IP"}"#).as_deref(), Some("too many requests from this IP"));
+        assert_eq!(f(r#"{"error":{"message":"bad field"}}"#).as_deref(), Some("bad field"));
+        assert_eq!(f("[]"), None);
+    }
     #[test]
     fn a_served_page_is_not_a_bot_check() {
         let f = |body: &str| bot_check(&Resp { status: 200, url: String::new(), ctype: "text/html".into(), etag: None, modified: None, body: body.into(), truncated: false });

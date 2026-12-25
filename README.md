@@ -134,11 +134,11 @@ title = "{name}"
 text = "Latest {latest.name}, released {latest.date}. Support ends {eolFrom}."
 ```
 
-`colchis get endoflife.product name=postgresql` then returns records. A built-in source also needs a `sample` and an `expect` line, which the live test uses, and `tools/notices.py` adds it to DATA_SOURCES.md.
+`colchis get endoflife.product name=postgresql` then returns records. A built-in source also needs a `sample` and an `expect` line, which `colchis check` uses, and `tools/notices.py` adds it to DATA_SOURCES.md.
 
 ```sh
 cargo test                        # offline, with recorded replies
-cargo test -- --ignored           # asks each live service once
+colchis check                     # asks each live service once
 ```
 
 ## Licence
