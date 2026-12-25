@@ -1,0 +1,170 @@
+{
+ "summary": {
+  "name": "trafilatura",
+  "date": "2026-12-25",
+  "n": 26,
+  "answer": 15,
+  "read": 20,
+  "median_s": 0.565,
+  "median_tokens": 3357.0,
+  "total_tokens": 307632
+ },
+ "rows": [
+  {
+   "id": "msi-slot",
+   "answer": false,
+   "secs": 1.46,
+   "tokens": 86271
+  },
+  {
+   "id": "cuda-order",
+   "answer": true,
+   "secs": 0.62,
+   "tokens": 5099
+  },
+  {
+   "id": "gdn",
+   "answer": true,
+   "secs": 0.5,
+   "tokens": 689
+  },
+  {
+   "id": "rust-latest",
+   "answer": false,
+   "secs": 0.71,
+   "tokens": 0
+  },
+  {
+   "id": "ureq-resolver",
+   "answer": false,
+   "secs": 0.56,
+   "tokens": 192
+  },
+  {
+   "id": "pg-uuidv7",
+   "answer": true,
+   "secs": 1.39,
+   "tokens": 11226
+  },
+  {
+   "id": "fts5-bm25",
+   "answer": true,
+   "secs": 0.83,
+   "tokens": 37976
+  },
+  {
+   "id": "py-freethread",
+   "answer": true,
+   "secs": 0.57,
+   "tokens": 2089
+  },
+  {
+   "id": "git-rerere",
+   "answer": false,
+   "secs": 0.57,
+   "tokens": 2730
+  },
+  {
+   "id": "popover",
+   "answer": true,
+   "secs": 0.46,
+   "tokens": 1914
+  },
+  {
+   "id": "express-latest",
+   "answer": false,
+   "secs": 0.53,
+   "tokens": 0
+  },
+  {
+   "id": "transformer-heads",
+   "answer": false,
+   "secs": 0.6,
+   "tokens": 0
+  },
+  {
+   "id": "step1",
+   "answer": false,
+   "secs": 0.56,
+   "tokens": 0
+  },
+  {
+   "id": "select-hr",
+   "answer": false,
+   "secs": 0.49,
+   "tokens": 0
+  },
+  {
+   "id": "loper",
+   "answer": false,
+   "secs": 0.48,
+   "tokens": 0
+  },
+  {
+   "id": "apple-sales",
+   "answer": true,
+   "secs": 0.43,
+   "tokens": 659
+  },
+  {
+   "id": "boise",
+   "answer": true,
+   "secs": 0.81,
+   "tokens": 21102
+  },
+  {
+   "id": "brooklyn-museum",
+   "answer": false,
+   "secs": 0.48,
+   "tokens": 50016
+  },
+  {
+   "id": "worldcup",
+   "answer": true,
+   "secs": 1.38,
+   "tokens": 33222
+  },
+  {
+   "id": "gpu-power",
+   "answer": false,
+   "secs": 0.48,
+   "tokens": 897
+  },
+  {
+   "id": "costco",
+   "answer": true,
+   "secs": 2.41,
+   "tokens": 778
+  },
+  {
+   "id": "std-deduction",
+   "answer": true,
+   "secs": 0.37,
+   "tokens": 1601
+  },
+  {
+   "id": "min-wage",
+   "answer": true,
+   "secs": 1.0,
+   "tokens": 38619
+  },
+  {
+   "id": "colchis",
+   "answer": true,
+   "secs": 0.58,
+   "tokens": 3984
+  },
+  {
+   "id": "wal-checkpoint",
+   "answer": true,
+   "secs": 0.42,
+   "tokens": 7755
+  },
+  {
+   "id": "hnsw",
+   "answer": true,
+   "secs": 0.33,
+   "tokens": 813
+  }
+ ]
+}

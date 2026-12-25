@@ -1,0 +1,319 @@
+{
+ "summary": {
+  "name": "heldout1",
+  "split": "test",
+  "date": "2026-12-25",
+  "n": 30,
+  "answer": 23,
+  "source": 30,
+  "both": 23,
+  "fresh_answer": 5,
+  "fresh_n": 6,
+  "median_s": 4.675000000000001,
+  "p90_s": 11.42,
+  "median_tokens": 1287.0,
+  "max_mb": 103
+ },
+ "rows": [
+  {
+   "id": "ollama-gpus",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.42,
+   "tokens": 1909,
+   "mb": 58
+  },
+  {
+   "id": "kokoro",
+   "cls": "ai",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 10.13,
+   "tokens": 1311,
+   "mb": 50
+  },
+  {
+   "id": "inkling",
+   "cls": "ai",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 5.31,
+   "tokens": 2068,
+   "mb": 78
+  },
+  {
+   "id": "llama-split",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.01,
+   "tokens": 608,
+   "mb": 79
+  },
+  {
+   "id": "rust-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 3.68,
+   "tokens": 1655,
+   "mb": 62
+  },
+  {
+   "id": "tokio-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.33,
+   "tokens": 1288,
+   "mb": 68
+  },
+  {
+   "id": "fts5-bm25",
+   "cls": "docs",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.82,
+   "tokens": 2001,
+   "mb": 60
+  },
+  {
+   "id": "http-421",
+   "cls": "standard",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.66,
+   "tokens": 713,
+   "mb": 59
+  },
+  {
+   "id": "git-rerere",
+   "cls": "docs",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.34,
+   "tokens": 1996,
+   "mb": 56
+  },
+  {
+   "id": "memhigh",
+   "cls": "docs",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 4.33,
+   "tokens": 579,
+   "mb": 60
+  },
+  {
+   "id": "express-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.66,
+   "tokens": 966,
+   "mb": 59
+  },
+  {
+   "id": "alphafold",
+   "cls": "paper",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 7.36,
+   "tokens": 968,
+   "mb": 53
+  },
+  {
+   "id": "step1",
+   "cls": "medicine",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 2.5,
+   "tokens": 1286,
+   "mb": 63
+  },
+  {
+   "id": "base-edit",
+   "cls": "paper",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 13.17,
+   "tokens": 1195,
+   "mb": 103
+  },
+  {
+   "id": "loper",
+   "cls": "law",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 6.11,
+   "tokens": 860,
+   "mb": 52
+  },
+  {
+   "id": "noncompete",
+   "cls": "law",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 11.42,
+   "tokens": 1635,
+   "mb": 76
+  },
+  {
+   "id": "unemployment",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 9.77,
+   "tokens": 1731,
+   "mb": 68
+  },
+  {
+   "id": "vietnam-gdp",
+   "cls": "finance",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.91,
+   "tokens": 712,
+   "mb": 81
+  },
+  {
+   "id": "openfda-limit",
+   "cls": "docs",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 5.88,
+   "tokens": 1523,
+   "mb": 57
+  },
+  {
+   "id": "surmount",
+   "cls": "medicine",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.02,
+   "tokens": 1539,
+   "mb": 55
+  },
+  {
+   "id": "brooklyn-museum",
+   "cls": "place",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.49,
+   "tokens": 316,
+   "mb": 48
+  },
+  {
+   "id": "nobel-chem",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 7.66,
+   "tokens": 616,
+   "mb": 57
+  },
+  {
+   "id": "kernel-latest",
+   "cls": "release",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 2.34,
+   "tokens": 1640,
+   "mb": 59
+  },
+  {
+   "id": "gpu-power",
+   "cls": "hardware",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.53,
+   "tokens": 1425,
+   "mb": 61
+  },
+  {
+   "id": "std-deduction",
+   "cls": "tax",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 3.54,
+   "tokens": 363,
+   "mb": 52
+  },
+  {
+   "id": "claude-hook",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 12.01,
+   "tokens": 1593,
+   "mb": 63
+  },
+  {
+   "id": "stract",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.99,
+   "tokens": 155,
+   "mb": 52
+  },
+  {
+   "id": "cc-latest",
+   "cls": "data",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 6.58,
+   "tokens": 1212,
+   "mb": 67
+  },
+  {
+   "id": "colchis",
+   "cls": "general",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 4.99,
+   "tokens": 1221,
+   "mb": 62
+  },
+  {
+   "id": "hnsw",
+   "cls": "paper",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 7.24,
+   "tokens": 1316,
+   "mb": 59
+  }
+ ]
+}
