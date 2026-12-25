@@ -169,7 +169,17 @@ fn template(inner: &str) -> String {
         return String::new();
     }
     let block = inner.contains('\n');
-    let mut out = String::new();
+    // Money templates name the currency: {{A$|49.5 million}}, {{GBP|20}}.
+    let currency = match name.as_str() {
+        "aud" => "A$",
+        "usd" | "us dollar" => "US$",
+        "gbp" | "pound sterling" => "£",
+        "eur" | "euro" => "€",
+        "inr" | "indian rupee" => "₹",
+        n if n.ends_with(['$', '£', '€', '¥', '₹']) && n.len() < 6 => &name,
+        _ => "",
+    };
+    let mut out = currency.to_uppercase();
     for p in parts {
         let p = p.trim();
         match p.split_once('=') {
@@ -182,7 +192,7 @@ fn template(inner: &str) -> String {
             Some((k, _)) if k.len() < 25 && k.trim().chars().all(|c| c.is_alphanumeric() || c == ' ' || c == '-' || c == '_') => {}
             _ if p.is_empty() => {}
             _ => {
-                if !out.is_empty() {
+                if !out.is_empty() && out.len() != currency.len() {
                     out.push(' ');
                 }
                 out += p;
@@ -198,9 +208,9 @@ mod tests {
     #[test]
     fn keeps_facts_and_drops_furniture() {
         let t = plain(
-            "{{Short description|x}}{{Infobox aircraft\n| name = Flyer\n| length = {{convert|21|ft|1|in}}\n}}\n'''The [[Wright Flyer|Flyer]]''' flew {{convert|852|ft|m}}.<ref>{{cite web|title=Junk}}</ref>\n== First [[flight]] ==\n* one\n* [https://e.com two]\n{| class=wikitable\n! Try !! Feet\n|-\n| 4 || style=x | 852\n|}\n[[File:a.jpg|thumb|cap]]<!-- no -->",
+            "{{Short description|x}}{{Infobox aircraft\n| name = Flyer\n| length = {{convert|21|ft|1|in}}\n}}\n'''The [[Wright Flyer|Flyer]]''' flew {{convert|852|ft|m}} for {{AUD|5 million|link=yes}}.<ref>{{cite web|title=Junk}}</ref>\n== First [[flight]] ==\n* one\n* [https://e.com two]\n{| class=wikitable\n! Try !! Feet\n|-\n| 4 || style=x | 852\n|}\n[[File:a.jpg|thumb|cap]]<!-- no -->",
         );
-        assert!(t.contains("The Flyer flew 852 ft m.") && t.contains("- name: Flyer") && t.contains("length: 21 ft 1 in"), "{t}");
+        assert!(t.contains("The Flyer flew 852 ft m for A$5 million.") && t.contains("- name: Flyer") && t.contains("length: 21 ft 1 in"), "{t}");
         assert!(t.contains("## First flight") && t.contains("- two") && t.contains("- 4 | 852"), "{t}");
         assert!(!t.contains("Junk") && !t.contains("thumb") && !t.contains("no -->"), "{t}");
     }

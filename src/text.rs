@@ -72,8 +72,18 @@ pub fn stem(w: &str) -> String {
             break;
         }
     }
-    // One spelling for British and American forms.
-    let s = if s.starts_with("licenc") { "licens" } else { s };
+    // One spelling for British and American forms, and one word for a measure and its verb.
+    let s = match s {
+        "licenc" | "licence" => "licens",
+        "weigh" | "heavy" => "weight",
+        "tall" | "high" => "height",
+        "long" => "length",
+        "far" => "distanc",
+        "deep" => "depth",
+        "wide" => "width",
+        "northern" | "southern" | "eastern" | "western" => &s[..s.len() - 3],
+        _ => s.strip_suffix("ical").filter(|r| r.len() >= 4).map_or(s, |r| &s[..r.len() + 2]),
+    };
     let s = s.strip_suffix('e').filter(|r| r.len() >= 4).unwrap_or(s);
     s.to_string()
 }
@@ -299,6 +309,12 @@ pub fn wants_figure(question: &str) -> bool {
         " how many ",
         " how much ",
         " how long ",
+        " how far ",
+        " how tall ",
+        " how high ",
+        " how deep ",
+        " how heavy ",
+        " weigh ",
         " how old ",
         " how fast ",
         " how large ",
@@ -424,7 +440,17 @@ mod tests {
     #[test]
     fn stems_join() {
         assert_eq!(["environment", "variables", "option", "configuration"].map(stem), ["environment", "variabl", "option", "configur"]);
-        for (a, b) in [("attributes", "attribute"), ("resolved", "resolve"), ("resolver", "resolve"), ("crawls", "crawl"), ("licences", "licence")] {
+        for (a, b) in [
+            ("attributes", "attribute"),
+            ("resolved", "resolve"),
+            ("resolver", "resolve"),
+            ("crawls", "crawl"),
+            ("licences", "licence"),
+            ("licensing", "licence"),
+            ("weighs", "weight"),
+            ("geological", "geologic"),
+            ("northern", "north"),
+        ] {
             assert_eq!(stem(a), stem(b), "{a} {b}");
         }
         assert_eq!(terms("What does the free-threaded build do?"), ["free-threaded", "free", "thread", "build"]);
