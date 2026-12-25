@@ -36,10 +36,9 @@ pub struct Atlas {
     classes: Vec<(String, Regex)>,
     sites: Vec<(Regex, Site)>,
     advice: Vec<Advice>,
-    hosts: HashSet<String>,
 }
 
-fn host_of(u: &str) -> String {
+pub fn host_of(u: &str) -> String {
     Url::parse(u).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_default()
 }
 
@@ -51,12 +50,11 @@ impl Atlas {
     fn parse(text: &str) -> Result<Atlas, String> {
         let f: AtlasFile = toml::from_str(text).map_err(|e| e.to_string())?;
         let re = |words: &[String]| Regex::new(&format!(r"(?i)(?:^|[^\w])(?:{})(?:$|[^\w])", words.join("|"))).map_err(|e| e.to_string());
-        let mut a = Atlas { classes: vec![], sites: vec![], advice: f.advice, hosts: HashSet::new() };
+        let mut a = Atlas { classes: vec![], sites: vec![], advice: f.advice };
         for (k, w) in &f.classes {
             a.classes.push((k.clone(), re(w)?));
         }
         for s in f.site {
-            a.hosts.extend(s.hubs.iter().map(|h| host_of(h)));
             a.sites.push((re(&s.names)?, s));
         }
         Ok(a)
@@ -66,9 +64,6 @@ impl Atlas {
     }
     pub fn sites(&self, q: &str) -> Vec<&Site> {
         self.sites.iter().filter(|(r, _)| r.is_match(q)).map(|(_, s)| s).collect()
-    }
-    pub fn known(&self, url: &str) -> bool {
-        self.hosts.contains(&host_of(url))
     }
     pub fn advice(&self, host: &str) -> Option<&str> {
         self.advice.iter().find(|a| a.hosts.iter().any(|h| host == h || host.ends_with(&format!(".{h}")))).map(|a| a.say.as_str())
@@ -135,7 +130,7 @@ impl App {
                         let mut fit = link_score(q, u, label);
                         // On a news or release page the first link that names a version is the newest.
                         if latest && versions < 3 && has_version(label) {
-                            fit += 0.5 / (1 << versions) as f32;
+                            fit += 1.0 / (1 << versions) as f32;
                             versions += 1;
                         }
                         found.push((u.clone(), label.clone(), fit.max(0.35 * rare[i] / top + 0.6 * fit)));

@@ -162,7 +162,9 @@ pub fn coverage(query: &[String], text: &str) -> f32 {
 }
 /// Digits and long words say more than short plain ones.
 pub fn weight(term: &str) -> f32 {
-    if term.bytes().any(|b| b.is_ascii_digit()) { 2.0 } else { (term.chars().count() as f32 / 6.0).clamp(0.6, 1.6) }
+    let digits = term.bytes().filter(u8::is_ascii_digit).count();
+    // A year is in many texts; a version or model number is in few.
+    if digits == 4 && term.len() == 4 && term.starts_with(['1', '2']) { 1.0 } else if digits > 0 { 2.0 } else { (term.chars().count() as f32 / 6.0).clamp(0.6, 1.6) }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -280,7 +282,7 @@ pub fn wants_figure(question: &str) -> bool {
     [" how many ", " how much ", " how long ", " how old ", " how fast ", " how large ", " how big ", " when ", " what year ", " size ", " price ", " cost ", " rate ", " ratio ", " population ", " percentage ", " percent ", " number of ", " limit ", " minimum ", " maximum ", " dose ", " value ", " default ", " version ", " total ", " deadline ", " date "].iter().any(|w| q.replace('?', " ").contains(w))
 }
 /// A number that measures something: not the number of a list item, section or standard.
-fn has_figure(text: &str) -> bool {
+pub fn has_figure(text: &str) -> bool {
     text.lines().any(|l| {
         let mut before = "";
         l.split_whitespace().enumerate().any(|(i, w)| {

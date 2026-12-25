@@ -3,6 +3,7 @@
 use crate::library::{self, Op, Provider};
 use crate::net::Refusal;
 use crate::read::{ReadOpts, tidy_url};
+use crate::site::host_of;
 use crate::{App, text};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -245,25 +246,25 @@ impl App {
         let p = self.library.provider("wikidata")?;
         let op = p.op.iter().find(|o| o.id == "website")?;
         let o = ReadOpts { max_age: 7 * 86_400, whole: false, deadline };
+        let squash = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+        let mut known: Option<String> = None;
         for n in if one == name { vec![name] } else { vec![name, one] } {
             let Ok(a) = self.library.call(&self.net, p, op, &BTreeMap::from([("q".to_string(), n.to_string())]), 5, deadline) else { continue };
             let same = |r: &library::Record| r.fields.get("matched").and_then(|m| m.as_str()).is_some_and(|m| m.eq_ignore_ascii_case(n));
             let live = |r: &&library::Record| r.url.starts_with("http") && same(r) && r.fields.get("rank").and_then(|v| v.as_str()) != Some("deprecated");
             let best = a.records.iter().filter(live).max_by_key(|r| r.fields.get("rank").and_then(|v| v.as_str()) == Some("preferred"));
-            if let Some(url) = best.map(|r| r.url.clone())
-                && !matches!(self.read(&url, &o), Err(Refusal::Network(..) | Refusal::Missing(..)))
-            {
-                return Some(url);
+            if let Some(r) = best {
+                known = Some(r.url.clone());
+                break;
             }
         }
-        let bare: String = name.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == '-').collect();
-        if bare.len() < 4 || name.split(' ').count() > 2 {
-            return None;
+        // An address that carries the name needs no second opinion. Wikidata can be wrong or stale.
+        let bare = squash(name);
+        let host = |u: &str| url::Url::parse(u).ok().and_then(|u| u.host_str().map(squash)).unwrap_or_default();
+        if known.as_ref().is_some_and(|u| host(u).contains(&squash(one))) || bare.len() < 4 || name.split(' ').count() > 2 {
+            return known;
         }
-        ["com", "org"].iter().map(|t| format!("https://{bare}.{t}/")).find(|u| match self.read(u, &o) {
-            Ok(p) => p.title.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == '-').collect::<String>().contains(&bare),
-            Err(_) => false,
-        })
+        ["com", "org"].iter().map(|t| format!("https://{bare}.{t}/")).find(|u| self.read(u, &o).is_ok_and(|p| squash(&format!("{} {}", p.title, p.text)).contains(&bare))).or(known)
     }
 
     pub fn search(self: &Arc<Self>, question: &str, o: &SearchOpts) -> Report {
@@ -349,11 +350,14 @@ impl App {
                     }));
                 }
             }
+            // Hosts that carry everyone's pages do not make a page official.
+            let shared = ["github.com", "raw.githubusercontent.com", "en.wikipedia.org", "docs.rs", "huggingface.co"];
+            let home: HashSet<String> = sites.iter().flat_map(|s| &s.hubs).map(|h| host_of(h)).filter(|h| !shared.contains(&h.as_str())).collect();
             let (app, terms) = (self.clone(), q.clone());
             jobs.push(Box::new(move || {
                 let cover = |t: &str, s: &str| text::coverage(&terms, &format!("{t} {s}"));
                 let any = terms.iter().map(|t| format!("\"{}\"", t.replace('"', ""))).collect::<Vec<_>>().join(" OR ");
-                let found = app.net.store.search(&any, 12).into_iter().filter(|(_, t, s, _, _)| cover(t, s) > 0.7).take(6).enumerate().map(|(i, (url, title, snippet, date, _))| Found { official: app.atlas.known(&url) && !url.contains("wikipedia.org"), url, title, snippet, date, via: vec!["read before".into()], prior: 0.8 / (1.0 + i as f32 * 0.25), ..Default::default() }).collect();
+                let found = app.net.store.search(&any, 12).into_iter().filter(|(_, t, s, _, _)| cover(t, s) > 0.7).take(6).enumerate().map(|(i, (url, title, snippet, date, _))| Found { official: home.contains(&host_of(&url)), url, title, snippet, date, via: vec!["read before".into()], prior: 0.8 / (1.0 + i as f32 * 0.25), ..Default::default() }).collect();
                 vec![Out::Asked("read before".into()), Out::Found(found)]
             }));
         } else {
@@ -464,7 +468,7 @@ impl App {
                     Out::Found(list) => {
                         for f in list {
                             if let Some(old) = pool.iter_mut().find(|p| p.url == f.url && !p.direct) {
-                                fresh_links.extend(f.next.iter().map(|(u, t)| Found { url: tidy_url(u), title: t.clone(), via: vec![format!("link from {}", f.url)], prior: 0.6, official: true, linked: true, ..Default::default() }));
+                                fresh_links.extend(f.next.iter().map(|(u, t)| Found { url: tidy_url(u), title: t.clone(), via: vec![format!("link from {}", f.url)], prior: 0.6, official: host_of(u) == host_of(&f.url), linked: true, ..Default::default() }));
                                 let snippet = if f.passages.is_empty() { old.snippet.clone() } else { f.snippet.clone() };
                                 *old = Found { via: old.via.clone(), snippet, ..f };
                             }
@@ -476,7 +480,7 @@ impl App {
             take(vec![Out::Found(fresh_links)], &mut pool, &mut report);
         }
 
-        self.finish(&mut report, pool, &q, figure, o);
+        self.finish(&mut report, pool, &q, figure, &names, o);
         let typed = text::words(&question);
         report.missing = report.missing.iter().map(|t| if t == "maker" { "the maker".into() } else { typed.iter().find(|w| text::stem(w) == *t).unwrap_or(t).clone() }).collect();
         report.millis = begun.elapsed().as_millis();
@@ -489,7 +493,7 @@ impl App {
         text::coverage(q, &format!("{} {} {body}", f.title, f.snippet))
     }
 
-    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, o: &SearchOpts) {
+    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, names: &[String], o: &SearchOpts) {
         if !o.sites.is_empty() {
             // Named sites are a promise: nothing from anywhere else.
             let wanted: Vec<String> = o.sites.iter().filter_map(|s| url::Url::parse(&tidy_url(s)).ok()?.host_str().map(|h| h.trim_start_matches("www.").to_string())).collect();
@@ -512,13 +516,25 @@ impl App {
         let bodies: Vec<String> = pool.iter().map(|f| format!("{} {}", f.title, f.passages.iter().take(2).map(|p| format!("{} {}", p.heading, p.text)).collect::<Vec<_>>().join(" "))).collect();
         let bm = text::bm25(q, &bodies);
         let top = bm.iter().copied().fold(0.01, f32::max);
+        // A question about a named thing is not answered by a page that never names it.
+        let tokens: Vec<Vec<String>> = names.iter().map(|n| text::terms(n)).filter(|t| !t.is_empty()).collect();
+        let on_subject = |f: &Found, cover: f32| {
+            if tokens.is_empty() {
+                return true;
+            }
+            let head = format!("{} {}", f.title, f.url.replace(['/', '.', '-', '_', '?', '='], " "));
+            let body = f.passages.iter().map(|p| format!(" {} {}", p.heading, p.text)).collect::<String>();
+            let in_head = tokens.iter().any(|t| text::coverage(t, &head) > 0.6);
+            let in_body = tokens.iter().any(|t| text::coverage(t, &format!("{head} {body}")) > 0.6);
+            in_head || (in_body && (f.official || cover > 0.7))
+        };
         // Words count only when one passage holds them together; a long page mentions everything.
         let cover: Vec<f32> = pool.iter().map(|f| f.passages.iter().map(|p| text::coverage(q, &format!("{} {} {}", f.title, p.heading, p.text))).fold(0.0, f32::max)).collect();
         let mut hits: Vec<Hit> = pool
             .iter()
             .enumerate()
             .map(|(i, f)| {
-                let score = cover[i] + 0.5 * bm[i] / top + 0.3 * f.prior.min(1.6) + if f.official { 0.2 } else { 0.0 } + if f.triggered && f.official { 0.5 } else if f.triggered { 0.2 } else { 0.0 } + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 };
+                let score = cover[i] + 0.5 * bm[i] / top + 0.3 * f.prior.min(1.6) + if f.official { 0.2 } else { 0.0 } + if f.triggered && f.official { 0.5 } else if f.triggered { 0.2 } else { 0.0 } + if f.opened && !f.passages.is_empty() { 0.1 } else { 0.0 } - if figure && !f.passages.iter().any(|p| text::has_figure(&p.text)) { 0.3 } else { 0.0 };
                 Hit { title: f.title.clone(), url: f.url.clone(), date: f.date.clone(), via: f.via.clone(), standing: if f.official { "official".into() } else { String::new() }, score, ..Default::default() }
             })
             .collect();
@@ -527,7 +543,7 @@ impl App {
         report.coverage = order.first().map_or(0.0, |i| if pool[*i].triggered { cover[*i].max(0.6) } else { cover[*i] });
         // Leave out what merely shares a word. An empty answer is more useful than a wrong page.
         let floor = (cover.iter().copied().fold(0.0, f32::max) * 0.6).max(0.5);
-        order.retain(|i| pool[*i].triggered || cover[*i] >= floor);
+        order.retain(|i| pool[*i].triggered || (cover[*i] >= floor && on_subject(&pool[*i], cover[*i])));
         // Fill the token budget from the top, skipping passages already shown.
         let mut budget = o.max_tokens.max(200);
         let mut shown: Vec<HashSet<String>> = vec![];

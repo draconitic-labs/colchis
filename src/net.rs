@@ -179,7 +179,7 @@ impl Net {
         let name = format!(
             "Colchis/{} ({})",
             env!("CARGO_PKG_VERSION"),
-            about.as_deref().unwrap_or("local research tool; one user; obeys robots.txt")
+            about.as_deref().unwrap_or("local research tool")
         );
         let config = UreqConfig::builder()
             .proxy(None)
@@ -317,6 +317,8 @@ impl Net {
                 ..Default::default()
             };
             let mitigated = head("cf-mitigated").is_some();
+            let spent = (status == 403 && head("x-ratelimit-remaining").as_deref() == Some("0"))
+                .then(|| head("x-ratelimit-reset").and_then(|v| v.parse::<i64>().ok()).map_or(60, |t| t - crate::store::now()).clamp(1, 3600));
             let mut reader = resp.body_mut().with_config().limit(u64::MAX).reader().take(req.max_bytes + 1);
             if let Err(e) = reader.read_to_end(&mut out.body)
                 && out.body.is_empty()
@@ -327,6 +329,11 @@ impl Net {
             if out.body.len() as u64 > req.max_bytes {
                 out.body.truncate(req.max_bytes as usize);
                 out.truncated = true;
+            }
+            // Some APIs say "too many requests" with 403 and a counter at zero.
+            if let Some(reset) = spent {
+                self.store.hold(&host, reset);
+                return Err(Refusal::Limited(host, reset));
             }
             if mitigated || bot_check(&out) {
                 return Err(Refusal::Blocked(status, host));

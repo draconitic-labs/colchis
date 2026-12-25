@@ -92,8 +92,7 @@ expect = "(?i)resolver"
 id = "readme"
 about = "The README of a repository."
 params.repo = { about = "owner/repository." }
-url = "https://api.github.com/repos/{repo|raw}/readme"
-headers = { accept = "application/vnd.github.raw+json" }
+url = "https://raw.githubusercontent.com/{repo|raw}/HEAD/README.md"
 format = "text"
 items = ""
 title = "{repo}"

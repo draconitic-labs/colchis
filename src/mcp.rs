@@ -128,6 +128,9 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                 return Ok(pretty(json!(r)));
             }
             let mut out = String::new();
+            if !r.hits.is_empty() && !r.missing.is_empty() {
+                out += &format!("Incomplete: no result mentions {}. Do not take a near match for the answer.\n\n", r.missing.join(", "));
+            }
             for (i, h) in r.hits.iter().enumerate() {
                 let mut body = format!("# {}\n", h.title);
                 for p in &h.passages {
@@ -152,8 +155,6 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                 } else {
                     format!("Nothing on {} matched. Try map to see its pages, other words, or search without `sites`.\n", o.sites.join(", "))
                 };
-            } else if !r.missing.is_empty() {
-                out += &format!("No result mentions: {}. Check that the passages really answer the question.\n", r.missing.join(", "));
             }
             if !r.misses.is_empty() {
                 out += &format!("Not available:\n{}\n", r.misses.iter().map(miss_line).collect::<Vec<_>>().join("\n"));

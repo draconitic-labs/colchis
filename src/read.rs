@@ -45,7 +45,8 @@ impl App {
         if let Some(p) = old.as_ref().filter(|p| now() - p.fetched < o.max_age) {
             return Ok(p.clone());
         }
-        if let Some(p) = self.twin(&asked, o) {
+        // A repository without a plain README.md still has a page.
+        if let Some(p) = self.twin(&asked, o).filter(|p| !matches!(p, Err(Refusal::Missing(..)))) {
             if let Ok(p) = &p {
                 store.put_page(p);
             }
