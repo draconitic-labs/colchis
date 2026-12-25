@@ -85,6 +85,8 @@ pub struct Op {
     pub weight: Option<f32>,
     /// Records are answers in themselves, so search does not need to open their link.
     pub direct: bool,
+    /// Gives a whole chapter at once; search picks the fitting records itself.
+    pub long: bool,
     /// Where the whole document can be read, when that is not the record's link.
     pub full: String,
     /// A known call and a pattern its answer must contain. Used by the live check.
@@ -443,6 +445,18 @@ pub fn fill(t: &str, item: &Value, vars: &BTreeMap<String, String>, in_url: bool
                 "digits" => v.chars().filter(char::is_ascii_digit).collect(),
                 // Require every word: "a b" with prefix "all:" becomes "all:a AND all:b".
                 "all" => v.split_whitespace().map(|w| format!("{arg}{w}")).collect::<Vec<_>>().join(" AND "),
+                "commas" => {
+                    let (sign, digits) = v.strip_prefix('-').map_or(("", v.as_str()), |d| ("-", d));
+                    let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
+                    let mut s = String::from(sign);
+                    for (i, c) in whole.chars().enumerate() {
+                        if i > 0 && (whole.len() - i) % 3 == 0 {
+                            s.push(',');
+                        }
+                        s.push(c);
+                    }
+                    if part.is_empty() { s } else { format!("{s}.{part}") }
+                }
                 "slug" => v.to_lowercase().split_whitespace().collect::<Vec<_>>().join("-"),
                 "underscore" => v.replace(' ', "_"),
                 "unix" => v.parse::<i64>().map(|s| day(if s > 100_000_000_000 { s / 86_400_000 } else { s / 86400 })).unwrap_or_default(),

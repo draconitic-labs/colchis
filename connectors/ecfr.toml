@@ -40,6 +40,7 @@ text = "{P.*}"
 date = "{date}"
 triggers = ["(?i)\\b(?P<title>\\d{1,2}) ?C\\.?F\\.?R\\.? part (?P<part>\\d+)\\b"]
 direct = true
+long = true
 sample = { title = "14", part = "107" }
 expect = "Applicability"
 
@@ -57,6 +58,7 @@ text = "{P.*}"
 date = "{date}"
 triggers = ["(?i)\\b(?:FAA|drones?|aviation|aircraft|pilots?)\\b.*\\bpart (?P<part>\\d{2,3})\\b", "(?i)\\bpart (?P<part>\\d{2,3})\\b.*\\b(?:FAA|drones?|aviation|aircraft|pilots?)\\b"]
 direct = true
+long = true
 sample = { part = "107" }
 expect = "Applicability"
 

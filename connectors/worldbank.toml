@@ -15,9 +15,9 @@ steps = [
 ]
 url = "https://api.worldbank.org/v2/country/{iso}/indicator/NY.GDP.MKTP.CD?format=json&per_page=12"
 items = "1"
-title = "GDP of {country.value}, {date}: ${value|max:15}"
+title = "GDP of {country.value}, {date}: ${value|commas}"
 link = "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations={country.id}"
-text = "GDP of {country.value} in {date}, current US dollars: {value}."
+text = "GDP of {country.value} in {date}, current US dollars: {value|commas}."
 fields = { usd = "value", year = "date" }
 triggers = ["(?P<country>[A-Z][\\w.-]+(?: [A-Z][\\w.-]+)*)(?:'s|’s) (?:nominal )?GDP", "(?i:GDP (?:of|in|for)) (?:the )?(?P<country>[A-Z][\\w.-]+(?: [A-Z][\\w.-]+)*)"]
 direct = true

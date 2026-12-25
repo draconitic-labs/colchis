@@ -234,7 +234,9 @@ fn sentences(s: &str) -> Vec<&str> {
 }
 
 /// The best passages of one page for a question, best first.
-pub fn best(md: &str, title: &str, query: &[String], keep: usize) -> Vec<Passage> {
+///
+/// `figure` says the question asks for a number, so passages that hold one come first.
+pub fn best(md: &str, title: &str, query: &[String], figure: bool, keep: usize) -> Vec<Passage> {
     let mut all = split(md, 700);
     all.truncate(4000);
     let texts: Vec<String> = all.iter().map(|p| plain(&format!("{} {} {}", p.heading, p.heading, p.text))).collect();
@@ -245,7 +247,10 @@ pub fn best(md: &str, title: &str, query: &[String], keep: usize) -> Vec<Passage
     for (i, p) in all.iter_mut().enumerate() {
         let cover = coverage(query, &texts[i]);
         let extra = if rest.is_empty() { cover } else { coverage(&rest, &texts[i]) };
-        p.score = scores[i] * (0.4 + cover + extra) + if i == 0 { 0.3 } else { 0.0 };
+        // Breadcrumbs and menus repeat the words of a question without saying anything.
+        let substance = (texts[i].len() as f32 / 160.0).clamp(0.2, 1.0).sqrt();
+        let figures = if figure && has_figure(&p.text) { 1.4 } else { 1.0 };
+        p.score = scores[i] * (0.4 + cover + extra) * substance * figures + if i == 0 { 0.3 } else { 0.0 };
     }
     let mut order: Vec<usize> = (0..all.len()).filter(|i| all[*i].score > 0.0).collect();
     order.sort_by(|a, b| all[*b].score.total_cmp(&all[*a].score));
@@ -253,14 +258,30 @@ pub fn best(md: &str, title: &str, query: &[String], keep: usize) -> Vec<Passage
     order.into_iter().map(|i| all[i].clone()).collect()
 }
 
+/// Does the question want a quantity, a date or a price?
+pub fn wants_figure(question: &str) -> bool {
+    let q = format!(" {} ", question.to_lowercase());
+    [" how many ", " how much ", " how long ", " how old ", " how fast ", " how large ", " how big ", " when ", " what year ", " size ", " price ", " cost ", " rate ", " ratio ", " population ", " percentage ", " percent ", " number of ", " limit ", " minimum ", " maximum ", " dose ", " value ", " default ", " version ", " total ", " deadline ", " date "].iter().any(|w| q.replace('?', " ").contains(w))
+}
+/// A digit, other than the number of a list item or heading.
+fn has_figure(text: &str) -> bool {
+    text.lines().any(|l| l.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | '#' | ' ')).bytes().any(|b| b.is_ascii_digit()))
+}
+
 /// Trim a passage to `max` characters around the densest run of query words.
-pub fn focus(text: &str, query: &[String], max: usize) -> String {
+pub fn focus(text: &str, query: &[String], figure: bool, max: usize) -> String {
     let n = text.chars().count();
     if n <= max {
         return text.to_string();
     }
-    let lines: Vec<&str> = text.split_inclusive(['\n', '.']).collect();
-    let hits: Vec<f32> = lines.iter().map(|l| coverage(query, l)).collect();
+    let lines: Vec<&str> = text.split_inclusive('\n').flat_map(|l| l.split_inclusive(". ")).collect();
+    let hits: Vec<f32> = lines
+        .iter()
+        .map(|l| {
+            let c = coverage(query, l);
+            if figure && c > 0.0 && has_figure(l) { c + 0.3 } else { c }
+        })
+        .collect();
     let lens: Vec<usize> = lines.iter().map(|l| l.chars().count()).collect();
     let (mut best, mut span) = (-1.0, (0, 0));
     for i in 0..lines.len() {
@@ -334,7 +355,7 @@ mod tests {
     #[test]
     fn passages_find_the_answer() {
         let md = "# Limits\nIntro text here.\n\n## Quotas\nWith no API key: 1,000 requests per day.\n\n## Other\nNothing about it.\n";
-        let b = best(md, "Limits", &terms("requests per day without an API key"), 2);
+        let b = best(md, "Limits", &terms("requests per day without an API key"), true, 2);
         assert_eq!(b[0].heading, "Limits > Quotas");
         assert!(md[b[0].at..].starts_with("With no API key"));
     }

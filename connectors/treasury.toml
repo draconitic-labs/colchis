@@ -10,9 +10,9 @@ id = "debt"
 about = "Total US public debt to the penny, newest first."
 url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]={limit}"
 items = "data"
-title = "US public debt on {record_date}: ${tot_pub_debt_out_amt}"
+title = "US public debt on {record_date}: ${tot_pub_debt_out_amt|commas}"
 link = "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/"
-text = "Total US public debt outstanding on {record_date}: ${tot_pub_debt_out_amt}. Held by the public: ${debt_held_public_amt}."
+text = "Total US public debt outstanding on {record_date}: ${tot_pub_debt_out_amt|commas}. Held by the public: ${debt_held_public_amt|commas}."
 date = "{record_date}"
 fields = { total = "tot_pub_debt_out_amt", public = "debt_held_public_amt", date = "record_date" }
 triggers = ["(?i)\\b(?:national|public|federal|us|u\\.s\\.|treasury) debt\\b"]

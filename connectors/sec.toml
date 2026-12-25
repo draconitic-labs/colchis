@@ -28,11 +28,11 @@ steps = [{ url = "https://efts.sec.gov/LATEST/search-index?keysTyped={q}", set =
 url = "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik|pad:10}/us-gaap/RevenueFromContractWithCustomerExcludingAssessedTax.json"
 items = "units.USD[form=10-K]"
 newest_last = true
-title = "{company} net sales (revenue), {start} to {end}"
+title = "{company} net sales (revenue), year ended {end}"
 link = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-K"
-text = "{company} reported total net sales (revenue) of ${val} for the period {start} to {end}, in its annual report for fiscal year {fy}, filed {filed}."
+text = "{company}: total net sales (revenue) for the fiscal year from {start} to {end} were ${val|commas}."
 date = "{filed}"
-fields = { usd = "val", from = "start", to = "end", fiscal_year_of_report = "fy", filed = "filed", accession = "accn" }
+fields = { usd = "val", filed = "filed", accession = "accn" }
 triggers = ["(?P<q>[A-Z][\\w&.-]+(?: [A-Z][\\w&.-]+)*)(?:'s|’s)?\\b.{0,30}\\b(?:net sales|revenues?|annual sales)\\b", "\\b(?:net sales|revenues?|annual sales) (?:of|at|for) (?P<q>[A-Z][\\w&.-]+(?: [A-Z][\\w&.-]+)*)"]
 direct = true
 sample = { q = "Apple" }

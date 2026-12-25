@@ -96,7 +96,7 @@ fn refusal(app: &App, url: &str, e: &Refusal) -> Value {
     json!({"url": url, "code": e.code(), "why": e.to_string(), "advice": app.advice(url, e)})
 }
 fn page_head(p: &Page) -> String {
-    let mut s = format!("# {}\n{}\n", p.title, p.url);
+    let mut s = format!("{}\n", p.url);
     if let Some(d) = &p.published {
         s += &format!("dated {d}; ");
     }
@@ -129,7 +129,7 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
             }
             let mut out = String::new();
             for (i, h) in r.hits.iter().enumerate() {
-                let mut body = String::new();
+                let mut body = format!("# {}\n", h.title);
                 for p in &h.passages {
                     if !p.heading.is_empty() {
                         body += &format!("[{}]\n", p.heading);
@@ -138,9 +138,8 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                 }
                 let check = h.passages.first().map(|p| p.check.as_str()).filter(|c| *c != h.url);
                 out += &format!(
-                    "{}. {}\n{}{}{}\n{}\n\n",
+                    "{}. {}{}{}\n{}\n\n",
                     i + 1,
-                    h.title,
                     check.unwrap_or(&h.url),
                     h.date.as_ref().map(|d| format!(" | dated {d}")).unwrap_or_default(),
                     if h.standing.is_empty() { "" } else { " | official" },
@@ -158,7 +157,8 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
             Ok(out.trim_end().to_string())
         }
         "read" => {
-            let urls = strings(a, "urls");
+            let mut urls = strings(a, "urls");
+            urls.extend(str_of(a, "url")); // a common slip
             if urls.is_empty() {
                 return Err("read needs at least one address in urls".into());
             }
@@ -197,13 +197,13 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                         let q = text::terms(f);
                         let mut left = max;
                         let mut b = String::new();
-                        for x in text::best(&p.text, &p.title, &q, 12) {
+                        for x in text::best(&p.text, &p.title, &q, text::wants_figure(f), 12) {
                             let cost = text::tokens(&x.text) + 10;
                             if cost > left {
                                 break;
                             }
                             left -= cost;
-                            b += &format!("[{} | at {}]\n{}\n\n", x.heading, p.text[..x.at.min(p.text.len())].chars().count(), x.text);
+                            b += &format!("[{} | at {}]\n{}\n\n", x.heading, p.text[..p.text.floor_char_boundary(x.at)].chars().count(), x.text);
                         }
                         (if b.is_empty() { format!("No passage mentions: {f}. The page has {total} characters.") } else { b }, None)
                     }
@@ -216,7 +216,7 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                 if as_json {
                     json_out.push(json!({"url":p.url,"title":p.title,"dated":p.published,"read":library::day(p.fetched/86_400),"note":p.note,"characters":total,"next_offset":more,"text":body}));
                 } else {
-                    text_out += &format!("{}{}\n", page_head(&p), fence.wrap(&p.url, &body));
+                    text_out += &format!("{}{}\n", page_head(&p), fence.wrap(&p.url, &format!("# {}\n\n{body}", p.title)));
                     if let Some(m) = more {
                         text_out += &format!("Cut at character {m} of {total}. Continue with offset {m}, or use find.\n");
                     }
@@ -266,7 +266,7 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
         }
         "library" => Ok(shelf(app, &str_of(a, "find").unwrap_or_default(), as_json)),
         "get" => {
-            let name = str_of(a, "operation").ok_or("get needs an operation, for example crates.crate")?;
+            let name = str_of(a, "operation").or_else(|| str_of(a, "op")).ok_or("get needs an operation, for example crates.crate")?;
             let (p, o) = name.split_once('.').and_then(|(p, o)| app.library.provider(p).and_then(|p| Some((p, p.op.iter().find(|x| x.id == o)?)))).ok_or_else(|| format!("No operation '{name}'. Use library to find one."))?;
             let r = app.library.call(&app.net, p, o, &pairs(a, "params"), num(a, "limit", 10, 100).max(1), Instant::now() + Duration::from_secs(30)).map_err(|e| explain(app, &p.home, &e))?;
             if as_json {

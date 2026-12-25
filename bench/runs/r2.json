@@ -1,0 +1,319 @@
+{
+ "summary": {
+  "name": "r2",
+  "split": "dev",
+  "date": "2026-12-25",
+  "n": 30,
+  "answer": 20,
+  "source": 29,
+  "both": 20,
+  "fresh_answer": 6,
+  "fresh_n": 6,
+  "median_s": 4.93,
+  "p90_s": 7.63,
+  "median_tokens": 1091.5,
+  "max_mb": 91
+ },
+ "rows": [
+  {
+   "id": "msi-slot",
+   "cls": "hardware",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.88,
+   "tokens": 16,
+   "mb": 50
+  },
+  {
+   "id": "cuda-order",
+   "cls": "software",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.98,
+   "tokens": 2005,
+   "mb": 89
+  },
+  {
+   "id": "voxtral",
+   "cls": "ai",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 7.63,
+   "tokens": 346,
+   "mb": 62
+  },
+  {
+   "id": "gdn",
+   "cls": "paper",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 4.77,
+   "tokens": 1507,
+   "mb": 59
+  },
+  {
+   "id": "ollama-latest",
+   "cls": "release",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.01,
+   "tokens": 1021,
+   "mb": 58
+  },
+  {
+   "id": "ureq-resolver",
+   "cls": "code",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 4.37,
+   "tokens": 1114,
+   "mb": 49
+  },
+  {
+   "id": "pg-uuidv7",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.94,
+   "tokens": 805,
+   "mb": 67
+  },
+  {
+   "id": "py-freethread",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 7.43,
+   "tokens": 1325,
+   "mb": 73
+  },
+  {
+   "id": "robots-size",
+   "cls": "standard",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 6.21,
+   "tokens": 680,
+   "mb": 56
+  },
+  {
+   "id": "sorted-array",
+   "cls": "code",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.57,
+   "tokens": 1782,
+   "mb": 59
+  },
+  {
+   "id": "popover",
+   "cls": "docs",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 4.07,
+   "tokens": 919,
+   "mb": 61
+  },
+  {
+   "id": "xz-cve",
+   "cls": "security",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 6.34,
+   "tokens": 1178,
+   "mb": 59
+  },
+  {
+   "id": "transformer-heads",
+   "cls": "paper",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 5.21,
+   "tokens": 1517,
+   "mb": 61
+  },
+  {
+   "id": "select-hr",
+   "cls": "medicine",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 4.77,
+   "tokens": 1359,
+   "mb": 69
+  },
+  {
+   "id": "rule10b5",
+   "cls": "law",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 15.26,
+   "tokens": 615,
+   "mb": 53
+  },
+  {
+   "id": "part107",
+   "cls": "law",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.54,
+   "tokens": 913,
+   "mb": 50
+  },
+  {
+   "id": "apple-sales",
+   "cls": "finance",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 5.79,
+   "tokens": 643,
+   "mb": 57
+  },
+  {
+   "id": "cpi-series",
+   "cls": "finance",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 4.83,
+   "tokens": 457,
+   "mb": 56
+  },
+  {
+   "id": "us-debt",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.72,
+   "tokens": 1117,
+   "mb": 58
+  },
+  {
+   "id": "boise",
+   "cls": "data",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 11.16,
+   "tokens": 1154,
+   "mb": 72
+  },
+  {
+   "id": "isotretinoin",
+   "cls": "medicine",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 3.56,
+   "tokens": 1229,
+   "mb": 73
+  },
+  {
+   "id": "worldcup",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.03,
+   "tokens": 1333,
+   "mb": 91
+  },
+  {
+   "id": "fedora-latest",
+   "cls": "release",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.3,
+   "tokens": 1195,
+   "mb": 59
+  },
+  {
+   "id": "pi5-price",
+   "cls": "product",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.24,
+   "tokens": 1742,
+   "mb": 62
+  },
+  {
+   "id": "costco",
+   "cls": "consumer",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 0.64,
+   "tokens": 129,
+   "mb": 48
+  },
+  {
+   "id": "min-wage",
+   "cls": "consumer",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 4.3,
+   "tokens": 700,
+   "mb": 51
+  },
+  {
+   "id": "mcp-version",
+   "cls": "standard",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 5.52,
+   "tokens": 1494,
+   "mb": 61
+  },
+  {
+   "id": "smithay",
+   "cls": "release",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 1.37,
+   "tokens": 662,
+   "mb": 49
+  },
+  {
+   "id": "quake",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 2.99,
+   "tokens": 304,
+   "mb": 47
+  },
+  {
+   "id": "wal-checkpoint",
+   "cls": "docs",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 6.16,
+   "tokens": 1069,
+   "mb": 58
+  }
+ ]
+}

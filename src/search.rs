@@ -176,11 +176,23 @@ impl App {
         Miss { what: what.into(), code: e.code().into(), why: e.to_string(), advice: self.advice(url, e) }
     }
 
-    fn ask(&self, p: &Provider, o: &Op, vars: &BTreeMap<String, String>, prior: f32, deadline: Instant) -> Vec<Out> {
+    fn ask(&self, p: &Provider, o: &Op, vars: &BTreeMap<String, String>, q: &[String], prior: f32, deadline: Instant) -> Vec<Out> {
         let triggered = prior > 1.2;
         let name = format!("{}.{}", p.id, o.id);
-        match self.library.call(&self.net, p, o, vars, 8, deadline) {
-            Ok(a) => {
+        match self.library.call(&self.net, p, o, vars, if o.long { 500 } else { 8 }, deadline) {
+            Ok(mut a) => {
+                if o.long {
+                    // A whole chapter came back: keep the sections that fit the question.
+                    let texts: Vec<String> = a.records.iter().map(|r| format!("{} {}", r.title, r.text)).collect();
+                    let scores = text::bm25(q, &texts);
+                    let mut at: Vec<usize> = (0..texts.len()).collect();
+                    at.sort_by(|x, y| scores[*y].total_cmp(&scores[*x]));
+                    a.records = at.into_iter().take(5).map(|i| a.records[i].clone()).collect();
+                } else if o.direct && a.records.len() > 1 && a.records.iter().all(|r| r.url == a.records[0].url) {
+                    // One table, many rows: a single result that lists them.
+                    let rows: Vec<String> = a.records.drain(1..).map(|r| format!("- {}", if r.text.is_empty() { r.title } else { r.text })).collect();
+                    a.records[0].text += &format!("\n{}", rows.join("\n"));
+                }
                 let found = a
                     .records
                     .into_iter()
@@ -230,6 +242,7 @@ impl App {
         let end = begun + Duration::from_secs(o.seconds.clamp(3, 60));
         let first = begun + Duration::from_secs_f32(o.seconds.clamp(3, 60) as f32 * 0.45);
         let q = text::terms(&question);
+        let figure = text::wants_figure(&question);
         let keys = keywords(&question);
         let names = entities(&question);
         // "What were Apple's sales" should not make "What" look like a company.
@@ -243,8 +256,8 @@ impl App {
             let mut used = HashSet::new();
             for (p, op, vars) in self.library.triggered(&bare) {
                 used.insert((p.id.clone(), op.id.clone()));
-                let (app, p, op) = (self.clone(), p.clone(), op.clone());
-                jobs.push(Box::new(move || app.ask(&p, &op, &vars, 1.3, end)));
+                let (app, p, op, q) = (self.clone(), p.clone(), op.clone(), q.clone());
+                jobs.push(Box::new(move || app.ask(&p, &op, &vars, &q, 1.3, end)));
             }
             for p in self.library.providers.iter().filter(|p| self.library.ready(p)) {
                 for op in p.op.iter().filter(|op| op.classes.iter().any(|c| c == "any" || classes.contains(c))) {
@@ -268,18 +281,19 @@ impl App {
                     few.sort_by(|a, b| text::weight(b).total_cmp(&text::weight(a)));
                     few.truncate(3);
                     let few = keys.iter().filter(|k| few.contains(k)).cloned().collect::<Vec<_>>().join(" ");
-                    let (app, p, op) = (self.clone(), p.clone(), op.clone());
+                    let (app, p, op, q) = (self.clone(), p.clone(), op.clone(), q.clone());
                     jobs.push(Box::new(move || {
                         let vars = |s: &str| BTreeMap::from([(main.to_string(), s.to_string())]);
-                        let out = app.ask(&p, &op, &vars(&say), 1.0, first);
+                        let out = app.ask(&p, &op, &vars(&say), &q, 1.0, first);
                         if retry && matches!(out.as_slice(), [Out::Asked(_), Out::Found(f)] if f.is_empty()) {
-                            return app.ask(&p, &op, &vars(&few), 0.7, first);
+                            return app.ask(&p, &op, &vars(&few), &q, 0.7, first);
                         }
                         out
                     }));
                 }
             }
-            for s in self.atlas.sites(&question).into_iter().take(4) {
+            let sites = self.atlas.sites(&question);
+            for s in sites.iter().take(4) {
                 let name = format!("site:{}", s.names[0].replace('\\', ""));
                 jobs.push(self.seek_job(s.hubs.clone(), q.clone(), name, 1.0, first));
             }
@@ -287,7 +301,7 @@ impl App {
             if let Some((p, op)) = self.library.provider("wikidata").and_then(|p| Some((p.clone(), p.op.iter().find(|o| o.id == "website")?.clone()))) {
                 let mut longest: Vec<&String> = names.iter().filter(|n| n.len() > 2).collect();
                 longest.sort_by_key(|n| std::cmp::Reverse(n.len()));
-                for n in longest.into_iter().take(2) {
+                for n in longest.into_iter().take(if sites.is_empty() { 2 } else { 1 }) {
                     let (app, p, op, terms, n) = (self.clone(), p.clone(), op.clone(), q.clone(), n.clone());
                     jobs.push(Box::new(move || {
                         // "MSI PRO Z690-A WIFI" is unknown, but its first word is a maker.
@@ -303,7 +317,7 @@ impl App {
             jobs.push(Box::new(move || {
                 let cover = |t: &str, s: &str| text::coverage(&terms, &format!("{t} {s}"));
                 let any = terms.iter().map(|t| format!("\"{}\"", t.replace('"', ""))).collect::<Vec<_>>().join(" OR ");
-                let found = app.net.store.search(&any, 12).into_iter().filter(|(_, t, s, _, _)| cover(t, s) > 0.45).take(6).enumerate().map(|(i, (url, title, snippet, date, _))| Found { official: app.atlas.known(&url) && !url.contains("wikipedia.org"), url, title, snippet, date, via: vec!["read before".into()], prior: 0.8 / (1.0 + i as f32 * 0.25), ..Default::default() }).collect();
+                let found = app.net.store.search(&any, 12).into_iter().filter(|(_, t, s, _, _)| cover(t, s) > 0.7).take(6).enumerate().map(|(i, (url, title, snippet, date, _))| Found { official: app.atlas.known(&url) && !url.contains("wikipedia.org"), url, title, snippet, date, via: vec!["read before".into()], prior: 0.8 / (1.0 + i as f32 * 0.25), ..Default::default() }).collect();
                 vec![Out::Asked("read before".into()), Out::Found(found)]
             }));
         } else {
@@ -385,7 +399,7 @@ impl App {
                 jobs.push(Box::new(move || {
                     match app.read(&f.url, &ReadOpts { max_age, whole: false, deadline: end }) {
                         Ok(p) => {
-                            let passages = text::best(&p.text, &p.title, &q, 4);
+                            let passages = text::best(&p.text, &p.title, &q, figure, 4);
                             let next = if f.official {
                                 let mut l: Vec<_> = p.links.iter().map(|(u, t)| (text::coverage(&q, &format!("{t} {}", u.replace(['/', '-', '_', '.'], " "))), u, t)).filter(|x| x.0 > 0.45 && !crate::site::skip_link(x.1)).collect();
                                 l.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -422,7 +436,7 @@ impl App {
             take(vec![Out::Found(fresh_links)], &mut pool, &mut report);
         }
 
-        self.finish(&mut report, pool, &q, o);
+        self.finish(&mut report, pool, &q, figure, o);
         report.millis = begun.elapsed().as_millis();
         report
     }
@@ -433,7 +447,7 @@ impl App {
         text::coverage(q, &format!("{} {} {body}", f.title, f.snippet))
     }
 
-    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], o: &SearchOpts) {
+    fn finish(&self, report: &mut Report, mut pool: Vec<Found>, q: &[String], figure: bool, o: &SearchOpts) {
         if let Some(since) = &o.since {
             pool.retain(|f| f.date.as_ref().is_none_or(|d| d >= since));
         }
@@ -442,7 +456,7 @@ impl App {
             if f.direct && f.snippet.len() < 1800 {
                 f.passages = vec![text::Passage { heading: String::new(), text: f.snippet.clone(), score: 1.0, at: 0 }];
             } else if f.passages.is_empty() {
-                f.passages = text::best(&f.snippet, &f.title, q, 2);
+                f.passages = text::best(&f.snippet, &f.title, q, figure, 2);
                 if f.passages.is_empty() {
                     f.passages = text::split(&f.snippet, 700).into_iter().take(1).collect();
                 }
@@ -482,7 +496,7 @@ impl App {
             }
             let (many, size) = if pool[i].direct && report.hits.len() < 3 { (1, 1300) } else if report.hits.len() < 2 { (3, 750) } else { (2, 450) };
             for p in pool[i].passages.iter().take(many) {
-                let t = text::plain(&text::focus(&p.text, q, size));
+                let t = text::focus(&text::plain(&p.text), q, figure, size);
                 let bag: HashSet<String> = text::words(&t).into_iter().collect();
                 if shown.iter().any(|s| bag.intersection(s).count() as f32 > 0.85 * bag.len() as f32) {
                     continue;

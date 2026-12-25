@@ -7,9 +7,10 @@ rate_ms = 500
 
 [[op]]
 id = "search"
+# Most cited first: the main report of a trial comes before the papers about it.
 about = "Find biomedical papers and preprints by topic, with abstracts."
-params.q = { about = "Topic. Supports fields such as AUTH: and JOURNAL:." }
-url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={q}&format=json&pageSize={limit}&resultType=core&sort=CITED%20desc"
+params.q = { about = "Words from the title or abstract. All must appear." }
+url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=TITLE_ABS:({q})&format=json&pageSize={limit}&resultType=core&sort=CITED%20desc"
 items = "resultList.result"
 title = "{title|html}"
 link = "https://europepmc.org/article/{source}/{id}"

@@ -36,11 +36,28 @@ full = "https://arxiv.org/pdf/{id|last}"
 text = "{summary}"
 date = "{published}"
 fields = { authors = "author.*.name", category = "primary_category.@term" }
-classes = ["paper"]
+classes = ["paper", "ai"]
 ask = "entity"
 direct = true
 sample = { q = "Attention Is All You Need" }
 expect = "1706\\.03762"
+
+[[op]]
+id = "first"
+about = "The earliest preprints that name something. Good for who introduced a method."
+params.q = { about = "Name of the method or model." }
+url = "https://export.arxiv.org/api/query?search_query=abs:%22{q}%22&max_results={limit}&sortBy=submittedDate&sortOrder=ascending"
+format = "xml"
+items = "feed.entry"
+title = "{title}"
+link = "{id}"
+text = "{summary}"
+date = "{published}"
+fields = { authors = "author.*.name", category = "primary_category.@term" }
+triggers = ["(?i)\\b(?:papers?|preprint|who|article)\\b.{0,20}\\b(?:introduced|proposed|invented|first described|came up with)\\s+(?:the\\s+)?(?-i:(?P<q>[A-Z][\\w.+-]*(?: [A-Z0-9][\\w.+-]*)*))"]
+direct = true
+sample = { q = "Gated DeltaNet" }
+expect = "2412\\.06464"
 
 [[op]]
 id = "paper"
