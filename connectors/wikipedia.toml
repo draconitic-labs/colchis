@@ -9,12 +9,14 @@ rate_ms = 500
 id = "search"
 about = "Search articles by words."
 params.q = { about = "Words to look for." }
-url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch={q}&gsrlimit={limit}&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=max&format=json&formatversion=2"
+# One request brings the full text of the best five articles, so none has to be opened.
+url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch={q}&gsrlimit=5&prop=revisions%7Cinfo&rvprop=content&rvslots=main&format=json&formatversion=2"
+complete = true
 items = "query.pages"
 sort = "index"
 title = "{title}"
 link = "https://en.wikipedia.org/wiki/{title|underscore}"
-text = "{extract|max:2500}"
+text = "{revisions.0.slots.main.content|wikitext}"
 date = "{touched}"
 ask = "or"
 classes = ["any"]

@@ -225,6 +225,7 @@ impl App {
                             via: vec![name.clone()],
                             prior,
                             direct: o.direct,
+                            opened: o.complete,
                             official: p.primary && triggered,
                             triggered,
                             ..Default::default()
@@ -446,6 +447,9 @@ impl App {
             }
         };
         take(gather(jobs, first + Duration::from_millis(300)), &mut pool, &mut report);
+        for f in pool.iter_mut().filter(|f| f.opened && f.passages.is_empty()) {
+            f.passages = text::best(&f.snippet, &f.title, &q, figure, 4);
+        }
 
         // Open the most promising pages, look at what they say, then follow their best links once.
         let guess = |f: &Found| f.prior * 0.5 + text::coverage(&q, &format!("{} {} {}", f.title, f.snippet, f.url.replace(['/', '-', '_', '.'], " "))) + if f.official { 0.25 } else { 0.0 };

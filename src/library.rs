@@ -91,6 +91,10 @@ pub struct Op {
     /// Records are answers in themselves, so search does not need to open their link.
     pub direct: bool,
     /// Gives a whole chapter at once; search picks the fitting records itself.
+    /// The text is the whole document, so there is nothing more to open.
+    #[serde(default)]
+    pub complete: bool,
+    #[serde(default)]
     pub long: bool,
     /// Where the whole document can be read, when that is not the record's link.
     pub full: String,
@@ -475,6 +479,7 @@ pub fn fill(t: &str, item: &Value, vars: &BTreeMap<String, String>, in_url: bool
                 "slug" => v.to_lowercase().split_whitespace().collect::<Vec<_>>().join("-"),
                 "underscore" => v.replace(' ', "_"),
                 "unix" => v.parse::<i64>().map(|s| day(if s > 100_000_000_000 { s / 86_400_000 } else { s / 86400 })).unwrap_or_default(),
+                "wikitext" => crate::wikitext::plain(&v),
                 "need" if v.is_empty() => return String::new(),
                 "or" if v.is_empty() => arg.to_string(),
                 // A path or a whole address, against the site it came from.

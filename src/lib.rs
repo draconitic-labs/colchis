@@ -10,6 +10,7 @@ pub mod search;
 pub mod site;
 pub mod store;
 pub mod text;
+pub mod wikitext;
 
 use library::Library;
 use net::Net;
