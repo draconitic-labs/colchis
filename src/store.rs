@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS raw(key TEXT PRIMARY KEY, body BLOB, fetched INT, exp
 CREATE TABLE IF NOT EXISTS hosts(host TEXT PRIMARY KEY, next_ms INT, hold INT DEFAULT 0);
 ";
 /// Raise this when page extraction changes: pages kept by an older version are read again.
-const EXTRACTOR: i64 = 4;
+const EXTRACTOR: i64 = 5;
 
 impl Store {
     pub fn open(path: &Path, max_mb: u64) -> rusqlite::Result<Store> {

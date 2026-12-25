@@ -1,0 +1,419 @@
+{
+ "summary": {
+  "name": "c-open",
+  "split": "all",
+  "date": "2026-12-25",
+  "n": 40,
+  "answer": 19,
+  "source": 8,
+  "both": 3,
+  "fresh_answer": 3,
+  "fresh_n": 5,
+  "median_s": 3.09,
+  "p90_s": 8.01,
+  "median_tokens": 1328.0,
+  "max_mb": 75
+ },
+ "rows": [
+  {
+   "id": "systemd-203",
+   "cls": "software",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 8.01,
+   "tokens": 2081,
+   "mb": 68
+  },
+  {
+   "id": "pg19-toast",
+   "cls": "software",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.55,
+   "tokens": 1573,
+   "mb": 61
+  },
+  {
+   "id": "sqlite-params",
+   "cls": "software",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 7.62,
+   "tokens": 1822,
+   "mb": 63
+  },
+  {
+   "id": "gha-approval",
+   "cls": "software",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 7.47,
+   "tokens": 2064,
+   "mb": 64
+  },
+  {
+   "id": "lambda-async",
+   "cls": "software",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 12.6,
+   "tokens": 1497,
+   "mb": 75
+  },
+  {
+   "id": "gw150914-dist",
+   "cls": "science",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 3.92,
+   "tokens": 1436,
+   "mb": 56
+  },
+  {
+   "id": "neutron-mass",
+   "cls": "science",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.34,
+   "tokens": 1168,
+   "mb": 50
+  },
+  {
+   "id": "body-bacteria",
+   "cls": "science",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 6.95,
+   "tokens": 389,
+   "mb": 60
+  },
+  {
+   "id": "saturn-moons",
+   "cls": "science",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 2.37,
+   "tokens": 1088,
+   "mb": 54
+  },
+  {
+   "id": "ocean-depth",
+   "cls": "science",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 2.35,
+   "tokens": 1396,
+   "mb": 51
+  },
+  {
+   "id": "cagrisema-brand",
+   "cls": "health",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 7.11,
+   "tokens": 1205,
+   "mb": 56
+  },
+  {
+   "id": "pancreatic-5yr",
+   "cls": "health",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 3.7,
+   "tokens": 402,
+   "mb": 53
+  },
+  {
+   "id": "malaria-deaths",
+   "cls": "health",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 2.36,
+   "tokens": 1418,
+   "mb": 52
+  },
+  {
+   "id": "power-red-wait",
+   "cls": "health",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 2.37,
+   "tokens": 1349,
+   "mb": 54
+  },
+  {
+   "id": "magnesium-ul",
+   "cls": "health",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 2.36,
+   "tokens": 464,
+   "mb": 50
+  },
+  {
+   "id": "wfh-copyright",
+   "cls": "law",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 3.56,
+   "tokens": 1981,
+   "mb": 59
+  },
+  {
+   "id": "gdpr-child-age",
+   "cls": "law",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 2.38,
+   "tokens": 1415,
+   "mb": 52
+  },
+  {
+   "id": "court-apostille",
+   "cls": "law",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 2.68,
+   "tokens": 1395,
+   "mb": 58
+  },
+  {
+   "id": "salazar-author",
+   "cls": "law",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 8.86,
+   "tokens": 1251,
+   "mb": 67
+  },
+  {
+   "id": "civics-pass",
+   "cls": "law",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 2.36,
+   "tokens": 1203,
+   "mb": 51
+  },
+  {
+   "id": "ibond-nov26",
+   "cls": "money",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.41,
+   "tokens": 1220,
+   "mb": 50
+  },
+  {
+   "id": "median-income-25",
+   "cls": "money",
+   "split": "test",
+   "answer": false,
+   "source": true,
+   "secs": 11.89,
+   "tokens": 1301,
+   "mb": 54
+  },
+  {
+   "id": "mileage-h2-2026",
+   "cls": "money",
+   "split": "dev",
+   "answer": false,
+   "source": true,
+   "secs": 5.5,
+   "tokens": 949,
+   "mb": 64
+  },
+  {
+   "id": "fastest-state-gdp",
+   "cls": "money",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 2.38,
+   "tokens": 1380,
+   "mb": 55
+  },
+  {
+   "id": "uk-cgt-allowance",
+   "cls": "money",
+   "split": "dev",
+   "answer": true,
+   "source": true,
+   "secs": 4.06,
+   "tokens": 1705,
+   "mb": 62
+  },
+  {
+   "id": "un-caretaker",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 2.34,
+   "tokens": 1114,
+   "mb": 52
+  },
+  {
+   "id": "pantone-2027",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 7.08,
+   "tokens": 1206,
+   "mb": 51
+  },
+  {
+   "id": "antonelli-points",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 2.37,
+   "tokens": 1473,
+   "mb": 59
+  },
+  {
+   "id": "curiosity-record",
+   "cls": "fresh",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 5.89,
+   "tokens": 1389,
+   "mb": 62
+  },
+  {
+   "id": "fed-dec-2026",
+   "cls": "fresh",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 3.5,
+   "tokens": 1161,
+   "mb": 59
+  },
+  {
+   "id": "netflix-extra",
+   "cls": "product",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.39,
+   "tokens": 542,
+   "mb": 51
+  },
+  {
+   "id": "ikea-opened",
+   "cls": "product",
+   "split": "test",
+   "answer": true,
+   "source": true,
+   "secs": 3.58,
+   "tokens": 1153,
+   "mb": 66
+  },
+  {
+   "id": "iphone18pro-weight",
+   "cls": "product",
+   "split": "dev",
+   "answer": false,
+   "source": false,
+   "secs": 2.38,
+   "tokens": 1307,
+   "mb": 53
+  },
+  {
+   "id": "switch2-battery",
+   "cls": "product",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 6.36,
+   "tokens": 2075,
+   "mb": 62
+  },
+  {
+   "id": "steam-refund",
+   "cls": "product",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 4.08,
+   "tokens": 2062,
+   "mb": 66
+  },
+  {
+   "id": "alaska-price",
+   "cls": "history",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 0.71,
+   "tokens": 1083,
+   "mb": 50
+  },
+  {
+   "id": "titanic-boats",
+   "cls": "history",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 2.43,
+   "tokens": 1420,
+   "mb": 59
+  },
+  {
+   "id": "italy-unesco",
+   "cls": "history",
+   "split": "test",
+   "answer": false,
+   "source": false,
+   "secs": 2.35,
+   "tokens": 1260,
+   "mb": 52
+  },
+  {
+   "id": "senate-longest-speech",
+   "cls": "history",
+   "split": "dev",
+   "answer": true,
+   "source": false,
+   "secs": 2.36,
+   "tokens": 1482,
+   "mb": 53
+  },
+  {
+   "id": "golden-gate-span",
+   "cls": "history",
+   "split": "test",
+   "answer": true,
+   "source": false,
+   "secs": 2.44,
+   "tokens": 1108,
+   "mb": 55
+  }
+ ]
+}

@@ -96,6 +96,10 @@ fn noisy(e: &ElementRef, root: bool, loose: bool) -> bool {
     if root {
         return false;
     }
+    // A page that never closes its first <nav> holds its whole text inside it.
+    if name == "nav" && e.select(&sel("h1")).next().is_some() && e.select(&sel("p")).count() > 1 {
+        return false;
+    }
     if CHROME.contains(&name) || matches!(v.attr("role"), Some("navigation" | "banner" | "contentinfo" | "search" | "complementary")) {
         return true;
     }
@@ -331,6 +335,10 @@ impl Writer<'_> {
                 let t = self.inner(e, depth);
                 // Footnote markers are noise; real exponents are kept.
                 if !t.contains('[') {
+                    // Without a mark, 10 to the power 27 would read as 1027.
+                    if v.name() == "sup" && t.trim_start_matches(['-', '−', '–', '+']).starts_with(|c: char| c.is_ascii_digit()) && self.out.ends_with(char::is_alphanumeric) {
+                        self.out.push('^');
+                    }
                     self.out.push_str(&t);
                 }
             }
@@ -589,6 +597,15 @@ mod tests {
             "<body><nav>menu</nav><h1>Hi <a href=#x>#</a></h1><p>One <b>two</b> <a href='../b'>three</a>.</p><ul><li>a<ul><li>b</li></ul></li></ul><pre>x\n  y</pre><table><tr><th>k</th><th>v</th></tr><tr><td>1</td><td>2|3</td></tr></table></body>",
         );
         assert_eq!(t, "# Hi\n\nOne **two** [three](https://e.com/b).\n\n- a\n  - b\n\n```\nx\n  y\n```\n\n| k | v |\n|---|---|\n| 1 | 2\\|3 |");
+    }
+    #[test]
+    fn an_unclosed_nav_keeps_the_page() {
+        let t = md("<body><nav aria-label=breadcrumb><ol class=breadcrumb><li>Home</li></ol><div><h1>How deep?</h1><p>About 3,682 m.</p><p>Deeper in the west.</p></div></body>");
+        assert!(t.contains("3,682 m") && !t.contains("Home"), "{t}");
+    }
+    #[test]
+    fn powers_stay_powers() {
+        assert_eq!(md("<p>1.674 x 10<sup>-27</sup> kg, 10<sup>2</sup> m<sup>2</sup>, 1<sup>st</sup>, H<sub>2</sub>O, fact<sup>[3]</sup></p>"), "1.674 x 10^-27 kg, 10^2 m^2, 1st, H2O, fact");
     }
     #[test]
     fn hidden_text_is_dropped() {

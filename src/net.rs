@@ -386,7 +386,9 @@ fn bot_check(r: &Resp) -> bool {
     ]
     .iter()
     .any(|m| title.contains(m))
-        || ["captcha-delivery.com", "/cdn-cgi/challenge-platform", "px-captcha", "_Incapsula_Resource", "awsWafCookieDomainList"]
+        // Cloudflare also adds a script of this name, under scripts/jsd, to pages it has served normally.
+        || head.match_indices("/cdn-cgi/challenge-platform/").any(|(i, m)| !head[i + m.len()..].chars().take(24).collect::<String>().contains("scripts/jsd") && (r.status != 200 || r.body.len() < 15_000))
+        || ["captcha-delivery.com", "px-captcha", "_Incapsula_Resource", "awsWafCookieDomainList"]
             .iter()
             .any(|m| head.contains(m) && (r.status != 200 || r.body.len() < 15_000))
 }
@@ -406,6 +408,13 @@ fn short(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_served_page_is_not_a_bot_check() {
+        let f = |body: &str| bot_check(&Resp { status: 200, url: String::new(), ctype: "text/html".into(), etag: None, modified: None, body: body.into(), truncated: false });
+        assert!(!f("<title>Value</title><p>1.674</p><script>u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>"));
+        assert!(!f("<title>Value</title><script>u='/cdn-cgi/challenge-platform/h/b/scripts/jsd/x/main.js'</script>"));
+        assert!(f("<title>x</title><script src='/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1'></script>"));
+    }
     #[test]
     fn only_public_addresses() {
         for bad in [

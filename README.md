@@ -10,11 +10,11 @@ $ colchis get pypi.package name=numpy
 
 The same program is an MCP server, so an agent gets the same tools.
 
-**What it is good at, and what it is not.** Colchis has no index of the whole web. Reading pages and searching a site you name work well. Open questions with no site named often fail: see [the measurements](#measurements). Shopping, local businesses, forums and social media are weak. When it finds nothing that fits, it says so instead of returning a near match.
+**What it is good at, and what it is not.** Reading a page you already have works well. Searching a site you name found the answer to half of our unseen test questions. Colchis has no index of the whole web, so a question with no site named usually returns Wikipedia or a loosely related page: see [the measurements](#measurements). Shopping, local businesses, forums and social media are weak. Check that a passage answers your question before you use it.
 
 ## Install
 
-Download an archive for Linux (x86-64) or macOS (Apple silicon) from [Releases](https://github.com/draconitic-labs/colchis/releases) and put `colchis` on your `PATH`. Or build it with Rust 1.91 or later and a C compiler, which the bundled SQLite needs:
+Download an archive for Linux (x86-64) or macOS (Apple silicon, not yet tested) from [Releases](https://github.com/draconitic-labs/colchis/releases) and put `colchis` on your `PATH`. Or build it with Rust 1.91 or later and a C compiler, which the bundled SQLite needs:
 
 ```sh
 cargo install --git https://github.com/draconitic-labs/colchis --locked
@@ -54,7 +54,7 @@ Every tool is also a command. Run `colchis --help`, and add `--json` for structu
 `search` picks sources by the kind of question:
 
 - **Official data services:** papers, packages, source code, security advisories, US law and regulations, company filings, clinical trials, statistics, places, weather and more. [DATA_SOURCES.md](DATA_SOURCES.md) lists each one with its terms.
-- **Publishers' own sites:** a built-in list of who publishes what, followed through each site's own search, sitemap and links.
+- **Publishers' own sites:** the sites you name, or a built-in list of who publishes what. Colchis looks at the start page, then the search index that Sphinx, MkDocs and mdBook manuals publish, the site's search form where `robots.txt` allows it, its index and A-to-Z pages, and its sitemap.
 - **Open indexes:** Wikipedia and Mwmbl, plus Marginalia if you add its free key.
 
 It does not scrape Google, Bing or any other engine that forbids it.
@@ -64,6 +64,8 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 ## How it treats websites
 
 Colchis sends one name to every site, `Colchis/0.1.0 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+
+An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 
 If a site refuses, you get the reason and another route, which may be opening the page in your own browser:
 
@@ -80,9 +82,27 @@ If a site refuses, you get the reason and another route, which may be opening th
 
 ## Measurements
 
-@RESULTS@
+Forty questions that Colchis had never been run on, asked once on 25 December 2026. They cover software, science, health, law, government figures, news, products and history.
 
-`bench/` holds the questions, answers and scripts.
+| Search | Answer in the returned text | Publisher's own page among the results | Middle time |
+| --- | --- | --- | --- |
+| Question only | 19 of 40 | 8 of 40 | 3.1 s |
+| Question and the publisher's site | 20 of 40 | 29 of 40 | 6.6 s |
+
+- An answer counts when a pattern written beforehand matches the returned text. One of the 19 matched a passage about an older version of the test it was asked about.
+- With the site named, 10 of the 20 misses returned nothing and said why. The other 10 returned pages without the answer.
+- The two ways fail on different questions: 27 of 40 were answered by at least one.
+
+Reading the page that holds each answer, against [Trafilatura](https://github.com/adbar/trafilatura) 2.4.0:
+
+| Reader | Answer in the text | Total length |
+| --- | --- | --- |
+| Colchis | 35 of 40 | about 189,000 tokens |
+| Trafilatura | 35 of 40 | about 145,000 tokens |
+
+Two of the five pages Colchis missed led to fixes made after this run. The table was not updated for them. On the 60 questions used while building it, Colchis answers 48 with no site named, which shows how much tuning flatters a score.
+
+`bench/` holds the questions, answer patterns, scripts and raw scores. No comparison with Firecrawl was made.
 
 ## Settings
 

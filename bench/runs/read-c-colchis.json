@@ -1,0 +1,254 @@
+{
+ "summary": {
+  "name": "c-colchis",
+  "date": "2026-12-25",
+  "n": 40,
+  "answer": 35,
+  "read": 40,
+  "median_s": 0.445,
+  "median_tokens": 1878.5,
+  "total_tokens": 189469
+ },
+ "rows": [
+  {
+   "id": "systemd-203",
+   "answer": true,
+   "secs": 0.81,
+   "tokens": 63780
+  },
+  {
+   "id": "pg19-toast",
+   "answer": true,
+   "secs": 0.69,
+   "tokens": 4236
+  },
+  {
+   "id": "sqlite-params",
+   "answer": true,
+   "secs": 0.42,
+   "tokens": 4427
+  },
+  {
+   "id": "gha-approval",
+   "answer": true,
+   "secs": 0.63,
+   "tokens": 3088
+  },
+  {
+   "id": "lambda-async",
+   "answer": true,
+   "secs": 0.37,
+   "tokens": 6291
+  },
+  {
+   "id": "gw150914-dist",
+   "answer": true,
+   "secs": 0.36,
+   "tokens": 1501
+  },
+  {
+   "id": "neutron-mass",
+   "answer": false,
+   "secs": 0.49,
+   "tokens": 83
+  },
+  {
+   "id": "body-bacteria",
+   "answer": true,
+   "secs": 0.57,
+   "tokens": 14057
+  },
+  {
+   "id": "saturn-moons",
+   "answer": true,
+   "secs": 1.23,
+   "tokens": 9433
+  },
+  {
+   "id": "ocean-depth",
+   "answer": false,
+   "secs": 0.38,
+   "tokens": 151
+  },
+  {
+   "id": "cagrisema-brand",
+   "answer": true,
+   "secs": 0.4,
+   "tokens": 2959
+  },
+  {
+   "id": "pancreatic-5yr",
+   "answer": true,
+   "secs": 0.45,
+   "tokens": 4015
+  },
+  {
+   "id": "malaria-deaths",
+   "answer": true,
+   "secs": 0.32,
+   "tokens": 3662
+  },
+  {
+   "id": "power-red-wait",
+   "answer": false,
+   "secs": 0.77,
+   "tokens": 126
+  },
+  {
+   "id": "magnesium-ul",
+   "answer": true,
+   "secs": 0.57,
+   "tokens": 12536
+  },
+  {
+   "id": "wfh-copyright",
+   "answer": true,
+   "secs": 0.4,
+   "tokens": 5508
+  },
+  {
+   "id": "gdpr-child-age",
+   "answer": true,
+   "secs": 0.87,
+   "tokens": 398
+  },
+  {
+   "id": "court-apostille",
+   "answer": true,
+   "secs": 2.88,
+   "tokens": 1289
+  },
+  {
+   "id": "salazar-author",
+   "answer": true,
+   "secs": 0.5,
+   "tokens": 10785
+  },
+  {
+   "id": "civics-pass",
+   "answer": true,
+   "secs": 0.36,
+   "tokens": 1200
+  },
+  {
+   "id": "ibond-nov26",
+   "answer": false,
+   "secs": 0.37,
+   "tokens": 96
+  },
+  {
+   "id": "median-income-25",
+   "answer": true,
+   "secs": 0.73,
+   "tokens": 2529
+  },
+  {
+   "id": "mileage-h2-2026",
+   "answer": true,
+   "secs": 0.38,
+   "tokens": 1099
+  },
+  {
+   "id": "fastest-state-gdp",
+   "answer": true,
+   "secs": 0.44,
+   "tokens": 5136
+  },
+  {
+   "id": "uk-cgt-allowance",
+   "answer": true,
+   "secs": 0.89,
+   "tokens": 277
+  },
+  {
+   "id": "un-caretaker",
+   "answer": false,
+   "secs": 0.32,
+   "tokens": 81
+  },
+  {
+   "id": "pantone-2027",
+   "answer": true,
+   "secs": 1.89,
+   "tokens": 495
+  },
+  {
+   "id": "antonelli-points",
+   "answer": true,
+   "secs": 0.29,
+   "tokens": 1275
+  },
+  {
+   "id": "curiosity-record",
+   "answer": true,
+   "secs": 0.28,
+   "tokens": 1578
+  },
+  {
+   "id": "fed-dec-2026",
+   "answer": true,
+   "secs": 0.36,
+   "tokens": 1934
+  },
+  {
+   "id": "netflix-extra",
+   "answer": true,
+   "secs": 0.38,
+   "tokens": 963
+  },
+  {
+   "id": "ikea-opened",
+   "answer": true,
+   "secs": 0.47,
+   "tokens": 744
+  },
+  {
+   "id": "iphone18pro-weight",
+   "answer": true,
+   "secs": 0.41,
+   "tokens": 4762
+  },
+  {
+   "id": "switch2-battery",
+   "answer": true,
+   "secs": 0.49,
+   "tokens": 1688
+  },
+  {
+   "id": "steam-refund",
+   "answer": true,
+   "secs": 0.43,
+   "tokens": 1747
+  },
+  {
+   "id": "alaska-price",
+   "answer": true,
+   "secs": 0.36,
+   "tokens": 729
+  },
+  {
+   "id": "titanic-boats",
+   "answer": true,
+   "secs": 0.8,
+   "tokens": 1823
+  },
+  {
+   "id": "italy-unesco",
+   "answer": true,
+   "secs": 0.44,
+   "tokens": 8179
+  },
+  {
+   "id": "senate-longest-speech",
+   "answer": true,
+   "secs": 0.45,
+   "tokens": 2406
+  },
+  {
+   "id": "golden-gate-span",
+   "answer": true,
+   "secs": 0.59,
+   "tokens": 2403
+  }
+ ]
+}
