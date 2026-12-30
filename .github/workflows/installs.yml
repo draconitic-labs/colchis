@@ -38,7 +38,7 @@ jobs:
   mac:
     strategy:
       fail-fast: false
-      matrix: { on: [macos-15, macos-15-intel] }
+      matrix: { on: [macos-latest, macos-15-intel] }
     runs-on: ${{ matrix.on }}
     steps:
       - run: curl -fsSL https://draconitic.com/colchis/install.sh | sh
@@ -58,7 +58,7 @@ jobs:
   brew:
     strategy:
       fail-fast: false
-      matrix: { on: [macos-15, ubuntu-24.04] }
+      matrix: { on: [macos-latest, ubuntu-24.04] }
     runs-on: ${{ matrix.on }}
     steps:
       - run: |
@@ -92,7 +92,7 @@ jobs:
   npx-other:
     strategy:
       fail-fast: false
-      matrix: { on: [macos-15, windows-2025] }
+      matrix: { on: [macos-latest, windows-2025] }
     runs-on: ${{ matrix.on }}
     steps:
       - shell: bash
@@ -134,7 +134,7 @@ jobs:
       - if: always()
         run: |
           gemini extensions install https://github.com/draconitic-labs/colchis --consent
-          gemini extensions list | tee /dev/stderr | grep colchis
+          gemini extensions list 2>&1 | tee /dev/stderr | grep colchis
       - if: always()
         run: |
           curl -fsSLO https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.mcpb

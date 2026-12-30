@@ -3,6 +3,7 @@
 //! not. Either way it runs with memory and time limits and, where bubblewrap is installed,
 //! without network or access to your files. Chromium runs in its own sandbox behind a filtering
 //! proxy.
+use crate::text;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
@@ -74,7 +75,7 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
     let text = String::from_utf8_lossy(&out);
     let mut md = String::new();
     for (i, page) in text.split('\u{c}').enumerate() {
-        let page = even(page);
+        let page = text::even(page);
         if !page.is_empty() {
             md += &format!("## Page {}\n\n{page}\n\n", i + 1);
         }
@@ -137,29 +138,6 @@ fn pdf_with(tool: PathBuf, own: bool, bytes: Vec<u8>, limit: Duration) -> Option
     let job = if works { boxed(&plain()).unwrap_or_else(plain) } else { plain() };
     let out = run(job, bytes, limit, 40_000_000).filter(|o| !o.is_empty())?;
     if own { out.strip_prefix(OURS.as_bytes()).map(<[u8]>::to_vec) } else { Some(out) }
-}
-
-/// One page without trailing blanks. Where an empty line follows almost every line, as in text set
-/// with wide spacing, those empty lines say nothing and are dropped.
-fn even(page: &str) -> String {
-    let lines: Vec<&str> = page.trim().lines().map(str::trim_end).collect();
-    let pairs = lines.windows(2).filter(|w| !w[0].is_empty()).count();
-    let spaced = lines.windows(2).filter(|w| !w[0].is_empty() && w[1].is_empty()).count();
-    let wide = pairs > 6 && spaced * 10 > pairs * 8;
-    let mut out: Vec<&str> = vec![];
-    let mut empty = 0;
-    for l in lines {
-        if l.is_empty() {
-            empty += 1;
-            continue;
-        }
-        if empty > usize::from(wide) {
-            out.push("");
-        }
-        empty = 0;
-        out.push(l);
-    }
-    out.join("\n")
 }
 
 pub fn chromium() -> Option<PathBuf> {
@@ -324,8 +302,8 @@ mod tests {
     #[test]
     fn wide_line_spacing_is_undone() {
         let wide = (0..10).map(|i| format!("line {i} ")).collect::<Vec<_>>().join("\n\n") + "\n\n\nnext";
-        assert!(even(&wide).starts_with("line 0\nline 1\n") && even(&wide).ends_with("line 9\n\nnext"));
-        assert_eq!(even("\na\nb\n\n\nc\n"), "a\nb\n\nc");
+        assert!(text::even(&wide).starts_with("line 0\nline 1\n") && text::even(&wide).ends_with("line 9\n\nnext"));
+        assert_eq!(text::even("\na\nb\n\n\nc\n"), "a\nb\n\nc");
     }
     #[test]
     fn a_broken_pdf_is_an_error() {

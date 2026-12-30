@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-site="draconitic">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://region1.analytics.google.com https://www.googletagmanager.com; connect-src 'self' data: blob: https://api.crossref.org https://api.datacite.org https://api.openalex.org https://openlibrary.org https://eutils.ncbi.nlm.nih.gov https://doi.org https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://region1.analytics.google.com https://www.googletagmanager.com; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Check references for invented, wrong and retracted citations | Draconitic</title>
+  <meta name="description" content="Paste a reference list or drop a paper. See which works don’t exist, which have the wrong authors, title or DOI, and which were retracted. Free, no account.">
+  <link rel="canonical" href="https://draconitic.com/check-references/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Draconitic">
+  <meta property="og:title" content="Check references">
+  <meta property="og:description" content="Paste a reference list or drop a paper. See which works don’t exist, which have the wrong authors, title or DOI, and which were retracted. Free, no account.">
+  <meta property="og:url" content="https://draconitic.com/check-references/">
+  <meta property="og:image" content="https://draconitic.com/check-references/card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#111315">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/public-sans-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=de955e21b5">
+  <link rel="stylesheet" href="/check-references/check.css">
+  <script type="module" src="/check-references/check.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-28FS0FH5CG"></script>
+  <script src="/google-analytics.js?v=20260713-site"></script>
+  <script src="/fg-shell.js?v=2120ff3c9e" defer></script>
+</head>
+<body>
+<a class="fg-skip" href="#main">Skip to content</a>
+<header class="fg-header">
+  <a class="fg-brand" href="/"><span class="fg-mark" aria-hidden="true"></span><span>Draconitic</span></a>
+  <nav class="fg-nav" aria-label="Sectors"><a href="/software">Software</a><a href="/research-and-development">R&amp;D</a><a href="/learning">Learning</a><a href="/mind-and-motor">Mind &amp; Motor</a><a href="/data-workspaces">Data</a><a href="https://ai.draconitic.com/">AI</a><a href="https://robotics.draconitic.com/">Robotics</a></nav>
+  <div class="fg-utility">
+    <div class="fg-menu">
+      <button type="button" class="fg-menu-toggle" popovertarget="fg-menu-panel" aria-label="Menu and Draconitic products"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+      <div class="fg-menu-panel" id="fg-menu-panel" popover>
+        <nav class="fg-phone-nav" aria-label="Draconitic pages"><a href="/software">Software</a><a href="/research-and-development">Research &amp; Development</a><a href="/learning">Learning</a><a href="/mind-and-motor">Mind &amp; Motor</a><a href="/data-workspaces">Data</a><a href="https://ai.draconitic.com/">AI</a><a href="https://robotics.draconitic.com/">Robotics</a><a href="/products">All products</a><a href="/about">About</a></nav>
+        <nav class="fg-network" aria-label="Draconitic products"><div class="fg-home"><a href="/">Draconitic home</a><a href="/products">All products</a><a href="https://flintglade.com/">Flintglade</a></div><section><h3>Research &amp; Development</h3><a data-site="labs" href="/labs/"><i></i>Labs<small>Eight simulation and emulation instruments</small></a><a data-site="research" href="https://research.draconitic.com/"><i></i>Research<small>Open-access papers in eight fields</small></a></section><section><h3>Learning</h3><a data-site="biochemistry" href="https://biochemistry.draconitic.com/"><i></i>Biochemistry<small>Metabolism map, mechanisms, study guides</small></a><a data-site="draconitic" href="/study-guides"><i></i>Study guide library<small>19 original free PDFs</small></a></section><section><h3>Mind &amp; Motor</h3><a data-site="tests" href="https://tests.draconitic.com/"><i></i>Draconitic Tests<small>Reasoning and personality assessments</small></a><a data-site="splitframe" href="https://reaction.draconitic.com/"><i></i>Splitframe<small>Reaction-time protocols</small></a><a data-site="nocturne" href="https://aim.draconitic.com/"><i></i>Nocturne Vector<small>Aim and tracking drills</small></a></section><section><h3>Data</h3><a data-site="markets" href="https://markets.draconitic.com/"><i></i>Draconitic Markets<small>Crypto, equities, macro and news</small></a></section><section><h3>AI</h3><a data-site="ai" href="https://ai.draconitic.com/"><i></i>AI Compendium<small>Source-linked reference to AI</small></a><a data-site="agents" href="https://agents.draconitic.com/"><i></i>Draconitic Agents<small>Evidence and dataset catalogue for AI agents</small></a><a data-site="ai" href="https://ai.draconitic.com/consilium"><i></i>Consilium<small>Open-source AI harness</small></a></section><section><h3>Robotics</h3><a data-site="robotics" href="https://robotics.draconitic.com/"><i></i>Draconitic Robotics<small>Reference, starting path and labs</small></a></section></nav>
+      </div>
+    </div>
+  </div>
+</header>
+<main id="main" class="fg-workspace cr">
+  <div class="cr-top">
+    <h1>Check references</h1>
+    <p>Paste a list, or drop a paper. Each work is looked up in Crossref, arXiv, PubMed, OpenAlex and Open Library.</p>
+  </div>
+  <div class="cr-desk">
+    <div class="cr-in">
+      <label for="text">References</label>
+      <textarea id="text" spellcheck="false" autocomplete="off">References
+1. Vaswani, A., et al. (2017). Attention is all you need. arXiv:1706.03762.
+2. Schön, J. H., Kloc, C., &amp; Batlogg, B. (2000). Superconductivity at 52 K in hole-doped C60. Nature, 408, 549-552.
+3. Marchetti, L., &amp; Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.
+4. Smith, R., &amp; Lee, K. (2016). Deep residual learning for image recognition. CVPR.
+5. Shannon, C. E. (1948). A mathematical theory of communication. Bell System Technical Journal, 27, 379-423. https://doi.org/10.1002/j.1538-7305.1948.tb01339.x
+6. Turing, A. M. (1950). Computing machinery and intelligence. Mind, 59(236), 433-460.</textarea>
+      <div class="cr-do"><button type="button" class="fg-btn primary" id="go">Check</button><label class="fg-btn cr-file">Open a file<input type="file" id="file" accept=".pdf,.docx,.bib,.txt,.md,.tex,.bbl,text/*"></label></div>
+      <p class="cr-note">PDF, Word, BibTeX or text. The file stays on your computer; the indexes are asked about each reference.</p>
+    </div>
+    <div class="cr-out">
+      <div class="cr-sum"><p id="sum" role="status"></p><button type="button" class="fg-btn" id="copy" hidden>Copy the result</button></div>
+      <ol id="out"></ol>
+    </div>
+  </div>
+  <section class="cr-more" aria-labelledby="more">
+    <h2 id="more">What “not found” means</h2>
+    <p>None of the indexes has a work with that title and one of those authors. Theses, reports, standards and old chapters are often missing from them, so look for the work itself before you strike it out.</p>
+    <h2>In a terminal, or for an agent</h2>
+    <pre tabindex="0"><code>colchis verify paper.pdf</code></pre>
+    <p>It also opens the web pages a text links to and looks for the words quoted from them. <a href="/colchis">Get Colchis</a>.</p>
+  </section>
+  <div data-next-door="check-references"></div>
+</main>
+<script src="/next-door.js" defer></script>
+<!-- partial:footer:start -->
+<footer class="fg-footer">
+  <nav aria-label="Company and policies"><a class="network-link" href="/">Draconitic</a><a href="/about">About</a><a href="/research">Research methods</a><a href="/engineering">Engineering</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a class="disclaimer-link" href="/disclaimer">Disclaimer</a><a href="https://github.com/draconitic-labs" rel="me">GitHub</a><a href="https://apify.com/flintgladehq" rel="me">Apify</a><a href="https://flintglade.com/">Flintglade</a></nav>
+  <span class="fg-footer-end">© 2026 Draconitic <a href="mailto:support@draconitic.com">support@draconitic.com</a></span>
+</footer>
+<!-- partial:footer:end -->
+</body>
+</html>

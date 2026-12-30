@@ -1,0 +1,68 @@
+[
+ {
+  "state": "retracted",
+  "label": "2",
+  "n": 2,
+  "said": "Schön, J. H., Kloc, C., & Batlogg, B. (2000). Superconductivity at 52 K in hole-doped C60. Nature, 408, 549-552.",
+  "why": "Retracted 2003-03-06, see https://doi.org/10.1038/nature01466",
+  "title": "Superconductivity at 52 K in hole-doped C60",
+  "link": "https://doi.org/10.1038/35046008",
+  "by": "Schön and 2 others",
+  "year": 2000
+ },
+ {
+  "state": "differs",
+  "label": "4",
+  "n": 4,
+  "said": "Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR.",
+  "why": "The authors are He and 3 others.",
+  "title": "Deep Residual Learning for Image Recognition",
+  "link": "https://doi.org/10.1109/cvpr.2016.90",
+  "by": "He and 3 others",
+  "year": 2016
+ },
+ {
+  "state": "differs",
+  "label": "5",
+  "n": 5,
+  "said": "Shannon, C. E. (1948). A mathematical theory of communication. Bell System Technical Journal, 27, 379-423. https://doi.org/10.1002/j.1538-7305.1948.tb01339.x",
+  "why": "Its identifier belongs to another work, “An Aspect of the Dialing Behavior of Subscribers and Its Effect on the Trunk Plant”.",
+  "title": "A Mathematical Theory of Communication",
+  "link": "https://doi.org/10.1002/j.1538-7305.1948.tb00917.x",
+  "by": "Shannon",
+  "year": 1948
+ },
+ {
+  "state": "not found",
+  "label": "3",
+  "n": 3,
+  "said": "Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.",
+  "why": "No index has a work with this title and these authors.",
+  "title": "",
+  "link": "",
+  "by": "",
+  "year": null
+ },
+ {
+  "state": "found",
+  "label": "1",
+  "n": 1,
+  "said": "Vaswani, A., et al. (2017). Attention is all you need. arXiv:1706.03762.",
+  "why": "",
+  "title": "Attention Is All You Need",
+  "link": "https://arxiv.org/abs/1706.03762",
+  "by": "Vaswani and 7 others",
+  "year": 2017
+ },
+ {
+  "state": "found",
+  "label": "6",
+  "n": 6,
+  "said": "Turing, A. M. (1950). Computing machinery and intelligence. Mind, 59(236), 433-460.",
+  "why": "",
+  "title": "I.—COMPUTING MACHINERY AND INTELLIGENCE",
+  "link": "https://doi.org/10.1093/mind/lix.236.433",
+  "by": "TURING",
+  "year": 1950
+ }
+]

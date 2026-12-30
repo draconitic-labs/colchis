@@ -20,3 +20,34 @@ classes = ["dataset"]
 direct = true
 sample = { q = "arctic sea ice extent" }
 expect = "(?i)sea ice"
+
+[[op]]
+id = "preprint"
+about = "Find an arXiv paper by its title, without asking arXiv itself."
+params.q = { about = "Title, or part of it." }
+url = "https://api.datacite.org/dois?client-id=arxiv.content&query=titles.title:%22{q}%22&page[size]={limit}&sort=relevance"
+items = "data"
+title = "{attributes.titles.0.title}"
+link = "https://doi.org/{attributes.doi}"
+date = "{attributes.publicationYear}-01-01"
+fields = { doi = "attributes.doi", authors = "attributes.creators.*.familyName" }
+direct = true
+ttl_h = 168
+sample = { q = "Attention Is All You Need" }
+expect = "10.48550"
+
+[[op]]
+id = "doi"
+about = "The record behind any DOI, whichever agency registered it."
+params.doi = { about = "DOI such as 10.5281/zenodo.1003150." }
+url = "https://doi.org/{doi|raw}"
+headers = { accept = "application/vnd.citationstyles.csl+json" }
+items = ""
+title = "{title}"
+link = "https://doi.org/{DOI}"
+date = "{issued.date-parts.0.0}-{issued.date-parts.0.1|or:1|pad:2}-{issued.date-parts.0.2|or:1|pad:2}"
+fields = { doi = "DOI", authors = "author.*.family", venue = "container-title", publisher = "publisher", type = "type" }
+direct = true
+ttl_h = 168
+sample = { doi = "10.5281/zenodo.1003150" }
+expect = "Citation File Format"

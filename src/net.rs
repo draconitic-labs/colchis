@@ -25,6 +25,8 @@ pub enum Refusal {
     Blocked(u16, String),
     Login(u16, String),
     Limited(String, i64),
+    /// The site shuts this address out, so it is left alone for this many seconds.
+    Shut(String, i64),
     Missing(u16, String),
     Server(u16, String),
     Timeout(String),
@@ -42,6 +44,7 @@ impl Refusal {
             Refusal::Blocked(..) => "site_refused",
             Refusal::Login(..) => "login_required",
             Refusal::Limited(..) => "rate_limited",
+            Refusal::Shut(..) => "address_blocked",
             Refusal::Missing(..) => "not_found",
             Refusal::Server(..) => "server_error",
             Refusal::Timeout(_) => "timeout",
@@ -52,7 +55,15 @@ impl Refusal {
     }
     /// True when the site itself said no, so trying again or trying harder is wrong.
     pub fn is_no(&self) -> bool {
-        matches!(self, Refusal::Robots(_) | Refusal::Blocked(..) | Refusal::Login(..))
+        matches!(self, Refusal::Robots(_) | Refusal::Blocked(..) | Refusal::Login(..) | Refusal::Shut(..))
+    }
+}
+
+fn span(secs: i64) -> String {
+    match secs {
+        ..120 => format!("{secs} s"),
+        120..7200 => format!("{} minutes", (secs + 59) / 60),
+        _ => format!("{} hours", (secs + 3599) / 3600),
     }
 }
 
@@ -64,7 +75,8 @@ impl fmt::Display for Refusal {
             Refusal::Robots(h) => write!(f, "{h} asks automated readers to stay out of this path in its robots.txt."),
             Refusal::Blocked(c, h) => write!(f, "{h} refused an automated reader (HTTP {c} or a bot check)."),
             Refusal::Login(c, h) => write!(f, "{h} wants a signed-in user (HTTP {c})."),
-            Refusal::Limited(h, s) => write!(f, "{h} is rate limited; try again in {s} s."),
+            Refusal::Limited(h, s) => write!(f, "{h} is busy or has reached its limit; try again in {}.", span(*s)),
+            Refusal::Shut(h, s) => write!(f, "{h} is refusing this internet address. Colchis leaves it alone for {}; asking sooner can make a block longer.", span(*s)),
             Refusal::Missing(c, u) => write!(f, "Nothing at {u} (HTTP {c})."),
             Refusal::Server(c, h) => write!(f, "{h} failed with HTTP {c}."),
             Refusal::Timeout(h) => write!(f, "{h} did not answer in time."),
@@ -83,16 +95,20 @@ pub struct Req<'a> {
     pub body: Option<String>,
     pub headers: Vec<(String, String)>,
     pub gap_ms: i64,
+    /// Seconds the service wants to be left alone once it has blocked an address, if it says so.
+    pub rest: i64,
     pub max_bytes: u64,
     pub deadline: Instant,
+    /// The longest to wait for one answer, whatever the deadline.
+    pub patience: Duration,
 }
 
 impl<'a> Req<'a> {
     pub fn page(url: &'a str, deadline: Instant) -> Self {
-        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, max_bytes: 12_000_000, deadline }
+        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, rest: 0, max_bytes: 12_000_000, deadline, patience: Duration::from_secs(90) }
     }
     pub fn api(url: &'a str, gap_ms: i64, deadline: Instant) -> Self {
-        Req { page: false, gap_ms, ..Self::page(url, deadline) }
+        Req { page: false, gap_ms, patience: Duration::from_secs(25), ..Self::page(url, deadline) }
     }
 }
 
@@ -294,8 +310,8 @@ impl Net {
         let first_host = url.host_str().unwrap_or("").to_string();
         for _ in 0..hops {
             let host = url.host_str().unwrap_or("").to_string();
-            if let Some(s) = self.store.held(&host) {
-                return Err(Refusal::Limited(host, s));
+            if let Some((s, shut)) = self.store.held(&host) {
+                return Err(if shut { Refusal::Shut(host, s) } else { Refusal::Limited(host, s) });
             }
             let mut gap = gate(&url)?;
             // Wikimedia allows a client without a contact address 10 requests a minute, across all
@@ -305,6 +321,8 @@ impl Net {
             if wiki && gap > 0 {
                 gap = gap.max(if self.contact { 350 } else { 10_000 });
             }
+            // A data service gets one request at a time: the next starts after the answer to the last.
+            let _place = if gap > 0 && !req.page { Some(self.place(&host, gap, req.deadline)?) } else { None };
             if gap > 0 {
                 let wait = Duration::from_millis(self.store.slot(queue, gap, burst) as u64);
                 if Instant::now() + wait >= req.deadline {
@@ -313,7 +331,7 @@ impl Net {
                 }
                 std::thread::sleep(wait);
             }
-            let left = req.deadline.saturating_duration_since(Instant::now());
+            let left = req.deadline.saturating_duration_since(Instant::now()).min(req.patience);
             if left < Duration::from_millis(50) {
                 return Err(Refusal::Timeout(host));
             }
@@ -321,8 +339,9 @@ impl Net {
             if !req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept")) {
                 b = b.header("accept", if req.page { "text/html, text/markdown;q=0.9, application/pdf;q=0.8, */*;q=0.5" } else { "*/*" });
             }
-            // Caller headers can carry a key, so they never follow a redirect to another host.
-            for (k, v) in req.headers.iter().filter(|_| host == first_host) {
+            // Caller headers can carry a key, so they never follow a redirect to another host. The
+            // format asked for is no secret, and the DOI resolver passes it on.
+            for (k, v) in req.headers.iter().filter(|(k, _)| host == first_host || k.eq_ignore_ascii_case("accept")) {
                 b = b.header(k, v);
             }
             let sent = match &req.body {
@@ -335,7 +354,14 @@ impl Net {
                     self.agent.run(self.agent.configure_request(r).timeout_global(Some(left)).build())
                 }
             };
-            let mut resp = sent.map_err(|e| net_error(&host, e))?;
+            let mut resp = sent.map_err(|e| {
+                let e = net_error(&host, e);
+                // A data service that twice in a row takes too long is left alone for a while.
+                if matches!(e, Refusal::Timeout(_)) && !req.page {
+                    self.store.refused(&host, 0, 0, false);
+                }
+                e
+            })?;
             let status = resp.status().as_u16();
             let head = |k: &str| resp.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
             if matches!(status, 301 | 302 | 303 | 307 | 308) {
@@ -369,32 +395,60 @@ impl Net {
             }
             // Some APIs say "too many requests" with 403 and a counter at zero.
             if let Some(reset) = spent {
-                self.store.hold(&host, reset);
-                return Err(Refusal::Limited(host, reset));
+                return Err(Refusal::Limited(host.clone(), self.store.refused(&host, 30, reset, false)));
             }
             if mitigated || bot_check(&out) {
+                self.store.refused(&host, 0, 0, true);
                 return Err(Refusal::Blocked(status, host));
+            }
+            if status < 500 && !matches!(status, 401 | 403 | 406 | 407 | 429 | 451) {
+                self.store.answered(&host);
             }
             return match status {
                 200..=299 | 304 => Ok(out),
                 401 | 407 => Err(Refusal::Login(status, host)),
-                429 => {
-                    let secs = retry.unwrap_or(30).clamp(1, 3600);
-                    self.store.hold(&host, secs);
-                    Err(Refusal::Limited(host, secs))
+                429 => Err(Refusal::Limited(host.clone(), self.store.refused(&host, 30, retry.unwrap_or(0).clamp(0, 86400), false))),
+                403 if req.rest > 0 => Err(Refusal::Shut(host.clone(), self.store.refused(&host, 0, req.rest, true))),
+                403 => {
+                    self.store.refused(&host, 0, 0, true);
+                    Err(Refusal::Blocked(status, host))
                 }
-                403 | 406 | 451 => Err(Refusal::Blocked(status, host)),
+                406 | 451 => Err(Refusal::Blocked(status, host)),
                 400..=499 if status != 404 && api_error(&out).is_some() => Err(Refusal::Unsupported(format!("{host} answered: \"{}\"", api_error(&out).unwrap_or_default()))),
                 400..=499 => Err(Refusal::Missing(status, url.to_string())),
                 _ => {
-                    if let Some(s) = retry {
-                        self.store.hold(&host, s.clamp(1, 3600));
+                    // "Service unavailable" is how many say "slow down".
+                    if status == 503 || retry.is_some() {
+                        self.store.refused(&host, 10, retry.unwrap_or(0).clamp(0, 86400), false);
                     }
                     Err(Refusal::Server(status, host))
                 }
             };
         }
         Err(Refusal::Network(url.host_str().unwrap_or("").into(), "too many redirects".into()))
+    }
+}
+
+/// The one place at a data service, given back when the answer is in.
+struct Place<'a>(&'a Store, String);
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        self.0.leave(&self.1);
+    }
+}
+impl Net {
+    fn place(&self, host: &str, gap: i64, deadline: Instant) -> Result<Place<'_>, Refusal> {
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now()).as_millis() as i64;
+            if left < 50 {
+                return Err(Refusal::Limited(host.into(), gap / 1000 + 1));
+            }
+            // A Colchis that was killed gives its place back after a minute.
+            if self.store.enter(host, left.min(60_000) + 1000) {
+                return Ok(Place(&self.store, host.into()));
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
     }
 }
 
@@ -423,6 +477,7 @@ fn bot_check(r: &Resp) -> bool {
         "Bot Verification",
         "Pardon Our Interruption",
         "Client Challenge",
+        "Checking your browser",
     ]
     .iter()
     .any(|m| title.contains(m))

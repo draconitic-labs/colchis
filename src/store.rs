@@ -77,6 +77,10 @@ impl Store {
             db.execute_batch("DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS pages;")?;
         }
         db.execute_batch(SCHEMA)?;
+        for c in ["strikes INT DEFAULT 0", "shut INT DEFAULT 0", "busy INT DEFAULT 0"] {
+            // Fails when the column is there already, which is fine.
+            let _ = db.execute_batch(&format!("ALTER TABLE hosts ADD COLUMN {c};"));
+        }
         db.execute_batch(&format!("PRAGMA user_version={EXTRACTOR};"))?;
         Ok(Store { db: Mutex::new(db), max_bytes: max_mb as i64 * 1_000_000 })
     }
@@ -150,13 +154,48 @@ impl Store {
     pub fn unslot(&self, host: &str, gap_ms: i64) {
         let _ = self.db().execute("UPDATE hosts SET next_ms=next_ms-?2 WHERE host=?1", params![host, gap_ms]);
     }
-    /// The host asked us to stay away (429 or Retry-After).
-    pub fn hold(&self, host: &str, secs: i64) {
-        let _ = self.db().execute("INSERT INTO hosts(host,next_ms,hold) VALUES(?1,0,?2) ON CONFLICT(host) DO UPDATE SET hold=?2", params![host, now() + secs]);
+    /// The host refused. Each refusal in a row doubles the time it is left alone: `first` seconds,
+    /// then twice that, up to six hours, and never less than the host asked for (`least`). A
+    /// `first` of 0 lets one refusal pass, and starts at a minute with the second. Returns the time.
+    pub fn refused(&self, host: &str, first: i64, least: i64, shut: bool) -> i64 {
+        let t = now();
+        let db = self.db();
+        // Answers to requests that were already on their way count as one refusal, and a day of
+        // quiet wipes the slate.
+        let n: i64 = db
+            .query_row(
+                "INSERT INTO hosts(host,next_ms,strikes) VALUES(?1,0,1) ON CONFLICT(host) DO UPDATE SET
+                 strikes=CASE WHEN hold>?2 THEN MAX(strikes,1) WHEN hold>0 AND hold<?2-86400 THEN 1 ELSE strikes+1 END RETURNING strikes",
+                params![host, t],
+                |r| r.get(0),
+            )
+            .unwrap_or(1);
+        let (base, n) = if first > 0 { (first, n) } else { (60, n - 1) };
+        let secs = if n < 1 { 0 } else { (base << (n - 1).min(12)).min(21600) }.max(least);
+        if secs > 0 {
+            let _ = db.execute("UPDATE hosts SET hold=MAX(hold,?2), shut=?3 WHERE host=?1", params![host, t + secs, shut]);
+        }
+        secs
     }
-    pub fn held(&self, host: &str) -> Option<i64> {
-        let until: i64 = self.db().query_row("SELECT hold FROM hosts WHERE host=?", [host], |r| r.get(0)).optional().ok()??;
-        (until > now()).then(|| until - now())
+    /// The host answered, so its refusals no longer count.
+    pub fn answered(&self, host: &str) {
+        let _ = self.db().execute("UPDATE hosts SET strikes=0 WHERE host=? AND strikes>0", [host]);
+    }
+    /// How long the host is still to be left alone, and whether it shut this address out.
+    pub fn held(&self, host: &str) -> Option<(i64, bool)> {
+        let (until, shut): (i64, bool) = self.db().query_row("SELECT hold,shut FROM hosts WHERE host=?", [host], |r| Ok((r.get(0)?, r.get(1)?))).optional().ok()??;
+        (until > now()).then(|| (until - now(), shut))
+    }
+
+    /// Take the only place at a host, for at most `ms`. False when another request, of this or any
+    /// other Colchis on this machine, is still waiting for its answer there.
+    pub fn enter(&self, host: &str, ms: i64) -> bool {
+        let t = now_ms();
+        let took = self.db().execute("INSERT INTO hosts(host,next_ms,busy) VALUES(?1,0,?2) ON CONFLICT(host) DO UPDATE SET busy=?2 WHERE busy<=?3", params![host, t + ms, t]);
+        took.unwrap_or(1) > 0
+    }
+    pub fn leave(&self, host: &str) {
+        let _ = self.db().execute("UPDATE hosts SET busy=0 WHERE host=?", [host]);
     }
 
     /// Full-text search over everything read before. `query` must already be FTS5 syntax.
@@ -224,8 +263,27 @@ mod tests {
         // Four at once, then one per gap.
         assert_eq!([0; 4], [(); 4].map(|_| s.slot("w", 1000, 4)));
         assert!(s.slot("w", 1000, 4) > 900);
-        s.hold("h", 50);
-        assert!(s.held("h").unwrap() > 40 && s.held("x").is_none());
+        assert_eq!(s.refused("h", 30, 50, false), 50);
+        assert!(s.held("h").unwrap().0 > 40 && s.held("x").is_none());
+    }
+    #[test]
+    fn a_host_that_refuses_is_left_alone_for_longer_each_time() {
+        let s = Store::memory();
+        let past = |s: &Store| s.db().execute("UPDATE hosts SET hold=?", [now() - 1]).unwrap();
+        for want in [30, 60, 120] {
+            assert_eq!(s.refused("h", 30, 0, false), want);
+            // Late answers to the same burst change nothing.
+            assert_eq!(s.refused("h", 30, 0, false), want);
+            past(&s);
+        }
+        s.answered("h");
+        assert_eq!(s.refused("h", 30, 0, false), 30);
+        // One forbidden page says little; a second in a row does.
+        assert_eq!([s.refused("p", 0, 0, true), s.refused("p", 0, 0, true)], [0, 60]);
+        assert_eq!(s.held("p").map(|h| h.1), Some(true));
+        assert!(s.enter("e", 5000) && !s.enter("e", 5000) && s.enter("f", 5000));
+        s.leave("e");
+        assert!(s.enter("e", -1) && s.enter("e", 5000));
     }
     #[test]
     fn trim_respects_budget() {

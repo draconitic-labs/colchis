@@ -27,6 +27,9 @@ pub struct Provider {
     /// Shortest time between two requests to one of its hosts.
     #[serde(default = "gap")]
     pub rate_ms: i64,
+    /// Hours the service asks to be left alone after it has blocked an address.
+    #[serde(default)]
+    pub rest_h: i64,
     /// The data may only be used non-commercially.
     #[serde(default)]
     pub noncommercial: bool,
@@ -291,7 +294,11 @@ impl Library {
         let url = fill(&o.url, &Value::Null, &vars, true);
         let body = o.body.as_ref().map(|b| fill_json(b, &vars));
         let (bytes, fetched) = self.request(net, p, o, &url, body, key.as_deref(), deadline)?;
-        let data = parse(&bytes, &o.format).map_err(|e| Refusal::Unsupported(format!("{}: {e}", p.title)))?;
+        let cached = |secs| net.store.put_raw(&format!("api:{url} {}", o.body.as_ref().map(|b| fill_json(b, &vars)).unwrap_or_default()), &bytes, secs);
+        let data = parse(&bytes, &o.format).map_err(|e| {
+            cached(60);
+            Refusal::Unsupported(format!("{}: {e}", p.title))
+        })?;
         let mut records = vec![];
         let picked = path(&data, &insert(&o.items, &vars));
         let mut items: Vec<&Value> = match picked.as_slice() {
@@ -331,7 +338,7 @@ impl Library {
         }
         if records.is_empty() {
             // An empty answer may be a passing fault, so it is not worth keeping for long.
-            net.store.put_raw(&format!("api:{url} {}", o.body.as_ref().map(|b| fill_json(b, &vars)).unwrap_or_default()), &bytes, 300);
+            cached(300);
             if let Some(e) = ["error", "message", "messages"].iter().find_map(|k| data.get(k)).filter(|e| !e.is_null() && !scalar(e).is_empty()) {
                 return Err(Refusal::Unsupported(format!("{} answered: \"{}\"", p.title, scalar(e).chars().filter(|c| !c.is_control()).take(160).collect::<String>())));
             }
@@ -358,11 +365,11 @@ impl Library {
                 headers.push((h.clone(), format!("{}{v}", k.prefix)));
             }
         }
-        let req = Req { body, headers, max_bytes: 20_000_000, ..Req::api(&full, p.rate_ms, deadline) };
+        let req = Req { body, headers, max_bytes: 20_000_000, rest: p.rest_h * 3600, ..Req::api(&full, p.rate_ms, deadline) };
         let mut r = net.fetch(&req);
         // Some services answer "busy, try again" as a normal page. One polite second try, no more.
         if r.as_ref().is_ok_and(|r| r.body.len() < 2000 && String::from_utf8_lossy(&r.body).contains("too-busy")) {
-            std::thread::sleep(std::time::Duration::from_millis(1500));
+            std::thread::sleep(std::time::Duration::from_secs(5));
             r = net.fetch(&req);
         }
         let r = r.map_err(|e| match e {

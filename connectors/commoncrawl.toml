@@ -4,7 +4,9 @@ home = "https://commoncrawl.org"
 licence = "Common Crawl terms; page content belongs to its owners"
 terms = "https://commoncrawl.org/terms-of-use"
 primary = true
-rate_ms = 1500
+# One request at a time, and a day of quiet after a block, as its FAQ asks.
+rate_ms = 5000
+rest_h = 24
 
 [[op]]
 id = "crawls"

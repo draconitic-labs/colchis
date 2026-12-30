@@ -2,3 +2,5 @@
 /bench/runs/*.raw
 /dist
 /out
+/web/target
+/web/check.wasm

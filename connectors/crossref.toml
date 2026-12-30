@@ -23,6 +23,21 @@ sample = { q = "Highly accurate protein structure prediction with AlphaFold" }
 expect = "(?i)alphafold"
 
 [[op]]
+id = "match"
+about = "The works that a written reference may mean, with later corrections and retractions."
+params.q = { about = "The reference as written: authors, title, journal, year." }
+url = "https://api.crossref.org/works?query.bibliographic={q}&rows={limit}&select=DOI,title,author,container-title,published,type,updated-by"
+items = "message.items"
+title = "{title}"
+link = "https://doi.org/{DOI}"
+date = "{published.date-parts.0.0}-{published.date-parts.0.1|or:1|pad:2}-{published.date-parts.0.2|or:1|pad:2}"
+fields = { doi = "DOI", authors = "author.*.family", venue = "container-title.0", type = "type", notices = "updated-by.*.type", notice_dois = "updated-by.*.DOI", notice_dates = "updated-by.*.updated.date-time" }
+direct = true
+ttl_h = 168
+sample = { q = "Wakefield A. Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children. Lancet 1998" }
+expect = "retraction"
+
+[[op]]
 id = "work"
 about = "One work by DOI."
 params.doi = { about = "DOI such as 10.1038/s41586-021-03819-2." }
@@ -32,7 +47,7 @@ title = "{title}"
 link = "https://doi.org/{DOI}"
 text = "{abstract|html}"
 date = "{published.date-parts.0.0}-{published.date-parts.0.1|or:1|pad:2}-{published.date-parts.0.2|or:1|pad:2}"
-fields = { doi = "DOI", authors = "author.*.family", venue = "container-title.0", cited_by = "is-referenced-by-count", type = "type", publisher = "publisher" }
+fields = { doi = "DOI", authors = "author.*.family", venue = "container-title.0", cited_by = "is-referenced-by-count", type = "type", publisher = "publisher", notices = "updated-by.*.type", notice_dois = "updated-by.*.DOI", notice_dates = "updated-by.*.updated.date-time" }
 triggers = ["(?i)\\b(?P<doi>10\\.\\d{4,9}/[^\\s\"<>?#]+[^\\s\"<>?#.,;)])"]
 direct = true
 ttl_h = 168

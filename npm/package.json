@@ -1,6 +1,6 @@
 {
   "name": "colchis",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Reads web pages and PDFs as Markdown, searches inside sites you name, and fetches typed records from 44 public data sources. Command line and MCP server.",
   "mcpName": "io.github.draconitic-labs/colchis",
   "keywords": ["mcp", "mcp-server", "web", "search", "markdown", "pdf", "scraper", "open-data", "agents"],

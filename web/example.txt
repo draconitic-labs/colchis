@@ -1,0 +1,7 @@
+References
+1. Vaswani, A., et al. (2017). Attention is all you need. arXiv:1706.03762.
+2. Schön, J. H., Kloc, C., & Batlogg, B. (2000). Superconductivity at 52 K in hole-doped C60. Nature, 408, 549-552.
+3. Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.
+4. Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR.
+5. Shannon, C. E. (1948). A mathematical theory of communication. Bell System Technical Journal, 27, 379-423. https://doi.org/10.1002/j.1538-7305.1948.tb01339.x
+6. Turing, A. M. (1950). Computing machinery and intelligence. Mind, 59(236), 433-460.

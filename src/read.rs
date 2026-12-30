@@ -198,6 +198,7 @@ impl App {
             Refusal::Robots(_) | Refusal::Blocked(..) => "Look for the same fact from an official API or another publisher (search again without this site). If the page itself matters, open it in the user's own browser, where they are the reader.".into(),
             Refusal::Login(..) => "Only the user's own signed-in browser can show this page.".into(),
             Refusal::Missing(..) => "Check the address, or map the site to find where the page moved.".into(),
+            Refusal::Shut(..) => "Use another source, and leave this one until then: the same goes for other programs on this network.".into(),
             Refusal::Limited(..) | Refusal::Timeout(_) | Refusal::Server(..) => "Try again later, or use another source.".into(),
             _ => return None,
         })

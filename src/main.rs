@@ -13,18 +13,19 @@ colchis: web search, page reading and typed data sources for agents
   colchis map <site> [words] [--limit N]
   colchis crawl <url> [--limit N] [--depth N] [--wide]
   colchis extract <url> name=css ...         name=css@attr for an attribute, name=css* for a list
+  colchis verify <file|url|->                check the sources of a draft, a paper or a reference list
   colchis library [words]                    list data providers, or show the ones that match
-  colchis get <provider.operation> [value] [key=value]... [--limit N]
+  colchis get <provider.operation> [value] [key=value]... [--limit N] [--csv]
   colchis papers|code|law <question>         search one kind of source
   colchis mcp                                serve the same tools over stdio (Model Context Protocol)
   colchis doctor                             check the setup
   colchis cache [clear]
 
-Add --json to any command for structured output.
+Add --json to any command for structured output. --csv gives records as a table for a spreadsheet.
 Settings: COLCHIS_DATA, COLCHIS_CACHE_MB (512), COLCHIS_CONTACT, COLCHIS_COMMERCIAL, HTTPS_PROXY,
 SSL_CERT_FILE, and optional provider keys listed by 'colchis doctor'.";
 
-const COMMANDS: &[&str] = &["search", "read", "map", "crawl", "extract", "library", "get", "papers", "code", "law", "mcp", "doctor", "cache", "check", "help", "version"];
+const COMMANDS: &[&str] = &["search", "read", "map", "crawl", "extract", "verify", "library", "get", "papers", "code", "law", "mcp", "doctor", "cache", "check", "help", "version"];
 
 const MCP_HINT: &str = "\
 colchis mcp is started by an agent, which talks to it over standard input. To add it:
@@ -36,6 +37,36 @@ colchis mcp is started by an agent, which talks to it over standard input. To ad
 
 Waiting for an agent. Press Ctrl-C to stop.";
 
+/// Records as a table: one row each, one column for every field that any of them has.
+fn csv(json: &str) -> String {
+    use serde_json::Value;
+    let all: Value = serde_json::from_str(json).unwrap_or_default();
+    let rows: Vec<&Value> = all["records"].as_array().into_iter().flatten().collect();
+    let mut names = vec![];
+    for k in rows.iter().filter_map(|r| r["fields"].as_object()).flat_map(|f| f.keys()) {
+        if !names.contains(&k) {
+            names.push(k);
+        }
+    }
+    let cell = |v: &Value| {
+        let s = match v {
+            Value::Null => String::new(),
+            Value::String(s) => s.clone(),
+            Value::Array(a) if a.iter().all(Value::is_string) => a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("; "),
+            v => v.to_string(),
+        };
+        // A spreadsheet runs a cell that starts like a formula, and this text comes from outside.
+        let s = if s.starts_with(['=', '+', '-', '@']) && s.parse::<f64>().is_err() { format!("'{s}") } else { s };
+        if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+    };
+    let mut out = ["title", "date", "url", "text"].into_iter().map(String::from).chain(names.iter().map(|n| cell(&Value::from(n.as_str())))).collect::<Vec<_>>().join(",");
+    for r in &rows {
+        out += "\n";
+        out += &["title", "date", "url", "text"].iter().map(|k| cell(&r[*k])).chain(names.iter().map(|n| cell(&r["fields"][n.as_str()]))).collect::<Vec<_>>().join(",");
+    }
+    out
+}
+
 struct Args {
     words: Vec<String>,
     flags: Vec<(String, String)>,
@@ -46,7 +77,7 @@ impl Args {
         let mut raw = raw.peekable();
         while let Some(w) = raw.next() {
             match w.strip_prefix("--") {
-                Some(f) if ["json", "whole", "fresh", "render", "wide"].contains(&f) => a.flags.push((f.into(), "1".into())),
+                Some(f) if ["json", "csv", "whole", "fresh", "render", "wide"].contains(&f) => a.flags.push((f.into(), "1".into())),
                 Some(f) => {
                     let (k, v) = match f.split_once('=') {
                         Some((k, v)) => (k.to_string(), v.to_string()),
@@ -177,6 +208,18 @@ fn main() -> ExitCode {
             set("fields", f.into());
             "extract"
         }
+        "verify" => {
+            if first.contains("://") {
+                set("url", first.into());
+            } else {
+                match colchis::verify::file_text(if first.is_empty() { "-" } else { &first }) {
+                    Ok(t) => set("text", t.into()),
+                    Err(e) => return fail(&e),
+                }
+            }
+            set("seconds", 900.into());
+            "verify"
+        }
         "library" => {
             set("find", joined.into());
             "library"
@@ -228,11 +271,15 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         c => {
-            let near = COMMANDS.iter().find(|k| near(c, k)).map(|k| format!("Did you mean '{k}'? ")).unwrap_or_default();
+            let near = COMMANDS.iter().find(|k| colchis::text::near(c, k)).map(|k| format!("Did you mean '{k}'? ")).unwrap_or_default();
             return fail(&format!("unknown command '{c}'. {near}See: colchis help"));
         }
     };
-    let form = if a.has("json") {
+    let table = a.has("csv");
+    if table && tool != "get" {
+        return fail("--csv works with get");
+    }
+    let form = if a.has("json") || table {
         Form::Json
     } else if std::io::stdout().is_terminal() {
         Form::Person
@@ -241,20 +288,11 @@ fn main() -> ExitCode {
     };
     match mcp::call(&app, tool, &args.into(), form) {
         Ok(t) => {
-            say(&t);
+            say(&if table { csv(&t) } else { t });
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e),
     }
-}
-
-/// One slip away: a letter missing, added, changed or swapped.
-fn near(a: &str, b: &str) -> bool {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let (ra, rb) = (&a[same..], &b[same..]);
-    let skip = |r: &[char], n: usize| r.get(n..).unwrap_or_default().to_vec();
-    skip(ra, 1) == rb || ra == skip(rb, 1) || skip(ra, 1) == skip(rb, 1) || (ra.len() > 1 && rb.len() > 1 && ra[0] == rb[1] && ra[1] == rb[0] && ra[2..] == rb[2..])
 }
 
 fn fail(e: &str) -> ExitCode {
@@ -272,12 +310,17 @@ fn say(text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::near;
+    use colchis::text::near;
     #[test]
     fn slips() {
         for w in ["serch", "saerch", "seaarch", "searhc", "seorch"] {
             assert!(near(w, "search"), "{w}");
         }
         assert!(!near("fetch", "search"));
+    }
+    #[test]
+    fn records_as_a_table() {
+        let t = super::csv(r#"{"records":[{"title":"A, b","url":"u","fields":{"n":1,"who":["x","y"]}},{"title":"=HYPERLINK(1)","url":"v","date":"2026-01-02","fields":{"n":-2.5,"new":{"a":1}}}]}"#);
+        assert_eq!(t, "title,date,url,text,n,who,new\n\"A, b\",,u,,1,x; y,\n'=HYPERLINK(1),2026-01-02,v,,-2.5,,\"{\"\"a\"\":1}\"");
     }
 }

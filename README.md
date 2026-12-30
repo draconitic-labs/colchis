@@ -7,6 +7,7 @@ Colchis reads web pages and PDFs into Markdown, searches inside the sites you na
 $ colchis https://www.rfc-editor.org/rfc/rfc9110.html --find "what does 422 mean"
 $ colchis "What is the default max-age of a preflight response?" --sites developer.mozilla.org
 $ colchis get pypi.package numpy
+$ colchis verify draft.md
 ```
 
 Every answer links to its source, and the link opens at the passage.
@@ -21,9 +22,9 @@ Every answer links to its source, and the link opens at the passage.
 | Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
 | Homebrew | `brew install draconitic-labs/tap/colchis` |
 | Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
-| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.2.1/colchis-npm.tgz` |
+| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.0/colchis-npm.tgz` |
 | Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
-| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.2.1 --locked` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.0 --locked` |
 
 The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 
@@ -53,6 +54,8 @@ Any other MCP client, with `colchis` installed:
 { "mcpServers": { "colchis": { "command": "colchis", "args": ["mcp"] } } }
 ```
 
+The [Glama listing](https://glama.ai/mcp/servers/draconitic-labs/colchis) shows every tool and its inputs.
+
 | Tool | What it does |
 | --- | --- |
 | `search` | Answers a question with passages, sources and dates. Name `sites` whenever you can guess the publisher. |
@@ -60,10 +63,32 @@ Any other MCP client, with `colchis` installed:
 | `map` | Lists a site's pages from its sitemap and links. |
 | `crawl` | Reads a section of a site and keeps it for later searches. |
 | `extract` | Pulls named fields out of a page with CSS selectors. |
+| `verify` | Checks the sources of a text: whether each exists, is the work the text says it is, was retracted, and holds the words quoted from it. |
 | `library` | Finds a data source and shows how to call it. |
 | `get` | Fetches typed records from that source. |
 
-Every tool is also a command. Run `colchis --help`, and add `--json` for structured output.
+Every tool is also a command. Run `colchis --help`, and add `--json` for structured output. `colchis get … --csv` writes records as a table for a spreadsheet.
+
+## Check the sources of a text
+
+```console
+$ colchis verify references.txt
+6 sources: 2 found, 2 differ, 1 not found, 1 retracted.
+
+RETRACTED: [2] Schön, J. H., Kloc, C., & Batlogg, B. (2000). Superconductivity at 52 K in hole-doped C60. Nature, 408, 549-552.
+  Retracted 2003-03-06, see https://doi.org/10.1038/nature01466
+  is: Superconductivity at 52 K in hole-doped C60 (Schön and 2 others, 2000) https://doi.org/10.1038/35046008
+NOT FOUND: [3] Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.
+  No index has a work with this title and these authors.
+DIFFERS: [4] Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR.
+  The authors are He and 3 others.
+  is: Deep Residual Learning for Image Recognition (He and 3 others, 2016) https://doi.org/10.1109/cvpr.2016.90
+…
+```
+
+It reads Markdown, text, BibTeX, Word files, PDFs and web pages. Works are looked up in Crossref, DataCite, PubMed, arXiv, Open Library and OpenAlex, one request at a time, so a paper with forty references takes a minute or two. For a web page it opens the link and looks for the words quoted from it. "Not found" means that none of the indexes has the work: theses, reports, standards and old chapters are often missing from them, so look for the work itself before striking it out.
+
+The reference check also runs [in a browser](https://draconitic.com/check-references/).
 
 ## Where answers come from
 
@@ -79,7 +104,7 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 
 ## How it treats websites
 
-Colchis sends one name to every site, `Colchis/0.2.1 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+Colchis sends one name to every site, `Colchis/0.3.0 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
 
 An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 
@@ -109,16 +134,21 @@ Forty questions that Colchis had never been run on, asked once on 25 December 20
 - With the site named, 10 of the 20 misses returned nothing and said why. The other 10 returned pages without the answer.
 - The two ways fail on different questions: 27 of 40 were answered by at least one.
 
-Reading the page that holds each answer, against [Trafilatura](https://github.com/adbar/trafilatura) 2.4.0:
+Given the page that holds each answer, Colchis and [Trafilatura](https://github.com/adbar/trafilatura) 2.4.0 both returned the answer on 35 of 40, and Trafilatura's text was a quarter shorter. On the 60 questions used while building it, Colchis answers 48 with no site named, which shows how much tuning flatters a score.
 
-| Reader | Answer in the text | Total length |
-| --- | --- | --- |
-| Colchis | 35 of 40 | about 189,000 tokens |
-| Trafilatura | 35 of 40 | about 145,000 tokens |
+Reading pages, next to other readers, on 30 December 2026. The 40 addresses were drawn at random: 21 linked from Hacker News, 11 cited by Wikipedia articles, and 8 PDFs of up to 40 pages. Five sentences were picked at random from what Chrome showed on each page, or from the PDF. The table counts how many came back. With `pdftotext` installed Colchis returned all 40 PDF sentences, but `pdftotext` also picked them, so the table has the figure without it.
 
-Two of the five pages Colchis missed led to fixes made after this run. The table was not updated for them. On the 60 questions used while building it, Colchis answers 48 with no site named, which shows how much tuning flatters a score.
+| Reader | Web pages, of 160 | PDFs, of 40 | Pages with nothing back | Middle time |
+| --- | --- | --- | --- | --- |
+| [Firecrawl](https://www.firecrawl.dev) | 149 | 38 | 1 | 1.9 s |
+| Colchis, with Chrome installed | 135 | 39 | 2 | 1.6 s |
+| Colchis | 131 | 39 | 3 | 1.6 s |
+| [Jina Reader](https://jina.ai/reader/), without a key | 130 | 39 | 5 | 2.9 s |
+| Trafilatura | 127 | 0, it reads web pages only | 11 | 0.5 s |
 
-`bench/` holds the questions, answer patterns, scripts and raw scores. No comparison with Firecrawl was made.
+Eight more pages turned Chrome itself away, so they are not in the table. Firecrawl returned six of them, Colchis and Jina two each, Trafilatura one. Colchis obeys `robots.txt` and does not get around a refusal. Jina gave nothing for three pages, one of these eight among them, because it was blocking those sites for everyone without a key; later tries that afternoon met the same block.
+
+`bench/` holds the questions, pages, scripts and raw scores.
 
 ## Settings
 
