@@ -1,0 +1,163 @@
+// Finds the references in a text, looks each one up in the public indexes, and shows trouble first.
+const load = async () => (await WebAssembly.instantiateStreaming(fetch("check.wasm"), new Proxy({}, { get: () => new Proxy({}, { get: () => () => 0 }) }))).instance.exports;
+let wasm = load();
+const give = (w, bytes) => {
+  const at = w.give(bytes.length);
+  new Uint8Array(w.memory.buffer, at, bytes.length).set(bytes);
+  return [at, bytes.length];
+};
+const answer = (w, n) => {
+  const big = BigInt.asUintN(64, n), at = Number(big >> 32n), len = Number(big & 0xffffffffn);
+  const s = new TextDecoder().decode(new Uint8Array(w.memory.buffer, at, len));
+  w.take(at, len);
+  return s;
+};
+const bytes = (s) => new TextEncoder().encode(s);
+
+const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+class Unsure extends Error {}
+/** One question to an index: its answer, or null when it says there is no such thing. */
+async function ask(url, tries = 3) {
+  let r;
+  try {
+    r = await fetch(url, { signal: AbortSignal.timeout(25000) });
+  } catch {
+    if (tries > 1) return wait(2).then(() => ask(url, tries - 1));
+    throw new Unsure(`${new URL(url).hostname} did not answer.`);
+  }
+  if (r.status === 404) return null;
+  if (r.ok) return r.json();
+  if (tries > 1 && (r.status === 429 || r.status >= 500)) return wait(Math.min(+r.headers.get("retry-after") || 3, 20)).then(() => ask(url, tries - 1));
+  throw new Unsure(r.status === 429 ? `${new URL(url).hostname} is busy. Try again in a while.` : `${new URL(url).hostname} answered ${r.status}.`);
+}
+const who = "mailto=support@draconitic.com";
+const q = encodeURIComponent;
+const crossref = (w) => ({
+  title: w.title?.[0] ?? "", authors: (w.author ?? []).map((a) => a.family ?? a.name ?? ""), year: w.published?.["date-parts"]?.[0]?.[0], link: `https://doi.org/${w.DOI}`,
+  notices: (w["updated-by"] ?? []).map((n) => [n.type, (n.updated?.["date-time"] ?? "").slice(0, 10), n.DOI]),
+});
+const datacite = (d) => {
+  const a = d.attributes;
+  return { title: a.titles?.[0]?.title ?? "", authors: (a.creators ?? []).map((c) => c.familyName ?? c.name ?? ""), year: a.publicationYear, link: a.doi.startsWith("10.48550/arxiv.") ? `https://arxiv.org/abs/${a.doi.slice(15)}` : `https://doi.org/${a.doi}` };
+};
+/** The work behind an identifier, null if there is none. */
+async function named([kind, id]) {
+  if (kind === "doi") {
+    const c = await ask(`https://api.crossref.org/works/${q(id)}?${who}`);
+    if (c) return crossref(c.message);
+    const d = await ask(`https://api.datacite.org/dois/${q(id)}`);
+    if (d) return datacite(d.data);
+    if (await ask(`https://doi.org/api/handles/${q(id)}`)) throw new Unsure("The DOI exists, at an agency that can’t be asked from here.");
+    return null;
+  }
+  if (kind === "arxiv") {
+    const d = await ask(`https://api.datacite.org/dois/${q("10.48550/arXiv." + id.replace(/v\d+$/, ""))}`);
+    return d && datacite(d.data);
+  }
+  const p = (await ask(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&tool=colchis&email=support@draconitic.com&id=${id}`))?.result?.[id];
+  const doi = p?.articleids?.find((a) => a.idtype === "doi")?.value;
+  // Crossref also knows about later retractions.
+  const c = doi && (await ask(`https://api.crossref.org/works/${q(doi)}?${who}`).catch(() => null));
+  if (c) return crossref(c.message);
+  return p && !p.error ? { title: p.title, authors: p.authors.map((a) => a.name.replace(/ \S+$/, "")), year: parseInt(p.pubdate), link: `https://pubmed.ncbi.nlm.nih.gov/${id}/` } : null;
+}
+/** Works that a reference without an identifier may mean, one index after another. */
+const searches = [
+  async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&${who}&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
+  async (r) => (await ask(`https://api.datacite.org/dois?client-id=arxiv.content&page%5Bsize%5D=5&query=${q(`titles.title:"${r.title.replace(/["\\]/g, " ")}"`)}`)).data.map(datacite),
+  async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.title)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], year: b.first_publish_year, link: `https://openlibrary.org${b.key}` })),
+  async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&${who}&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
+];
+
+async function check(w, r, i) {
+  const settle = (works, known) => JSON.parse(answer(w, w.settle(i, known, ...give(w, bytes(JSON.stringify(works))))));
+  let wrong = "", page = "";
+  for (const id of r.ids.slice(0, 3)) {
+    if (id[0] === "url") { page ||= id[1]; continue; }
+    const found = await named(id);
+    if (found) return settle([found], true);
+    wrong = { doi: `The DOI ${id[1]} does not exist.`, arxiv: `There is no arXiv paper ${id[1]}.`, pmid: `There is no PubMed record ${id[1]}.` }[id[0]];
+  }
+  if (!r.full) return wrong ? { state: "not found", why: wrong } : { state: "not checked", why: "A web page. Open it to see for yourself.", link: page };
+  let near, trouble;
+  if (r.title.split(/\s+/).length > 1) for (const s of searches) {
+    try {
+      const hit = settle(await s(r), false);
+      if (hit?.sure) { near = hit; break; }
+      near ??= hit;
+    } catch (e) {
+      if (!(e instanceof Unsure)) throw e;
+      trouble = e;
+    }
+  }
+  if (near) return wrong ? { ...near, state: near.state === "retracted" ? "retracted" : "differs", why: `${wrong} ${near.why}`.trim() } : near;
+  if (trouble && !wrong) throw trouble;
+  return page ? { state: "not checked", why: "Not in the indexes, but it names a page. Open it to see for yourself.", link: page } : { state: "not found", why: `${wrong} No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.`.trim() };
+}
+
+const $ = (id) => document.getElementById(id);
+const text = $("text"), go = $("go"), out = $("out"), sum = $("sum"), copy = $("copy");
+const order = ["retracted", "not found", "differs", "not checked", "found"];
+const plural = (n, s) => (s === "differs" && n > 1 ? "differ" : s);
+let shown = [];
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const line = (r) => r.label || String(r.n);
+function card(r) {
+  const li = el("li", "ref " + r.state.replace(" ", "-"), el("b", "state", r.state), el("p", "said", el("span", "label", line(r)), " ", r.said));
+  if (r.why) li.append(el("p", "why", r.why));
+  if (r.title) {
+    const a = el("a", "", r.title); a.href = r.link;
+    li.append(el("p", "is", r.state === "found" ? "" : "Closest: ", a, ` ${[r.by, r.year].filter(Boolean).join(", ")}`));
+  } else if (r.link) { const a = el("a", "", r.link); a.href = r.link; li.append(el("p", "is", a)); }
+  return li;
+}
+function show(all, done) {
+  shown = all.filter((r) => r.state).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.n - b.n);
+  const n = (s) => shown.filter((r) => r.state === s).length;
+  sum.textContent = done ? `${all.length} reference${all.length === 1 ? "" : "s"}: ${order.filter(n).map((s) => `${n(s)} ${plural(n(s), s)}`).join(", ")}` : `${shown.length} of ${all.length}`;
+  out.replaceChildren(...shown.map(card));
+  copy.hidden = !done || !shown.length;
+}
+let turn = 0;
+async function run() {
+  const mine = ++turn;
+  go.disabled = true; sum.textContent = "Finding the references"; out.replaceChildren(); copy.hidden = true;
+  try {
+    const w = await wasm;
+    const refs = JSON.parse(answer(w, w.references(...give(w, bytes(text.value)))));
+    if (!refs.length) { sum.textContent = "No references found. Paste the list, or a text with DOIs or arXiv numbers in it."; return; }
+    const all = refs.map((r, i) => ({ ...r, i, n: i + 1, title: "", want: r.title }));
+    let next = 0;
+    const work = async () => {
+      for (let r; mine === turn && (r = all[next++]); mine === turn && show(all, false)) {
+        try { Object.assign(r, await check(w, refs[r.i], r.i)); }
+        catch (e) { Object.assign(r, { state: "not checked", why: e instanceof Unsure ? e.message : "Something went wrong with this one." }); }
+      }
+    };
+    show(all, false);
+    await Promise.all([work(), work(), work(), work()]);
+    if (mine === turn) show(all, true);
+  } finally { go.disabled = false; }
+}
+async function open(file) {
+  sum.textContent = `Reading ${file.name}`; out.replaceChildren(); copy.hidden = true;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+  try {
+    const w = await wasm, b = new Uint8Array(await file.arrayBuffer());
+    text.value = answer(w, w.file(...give(w, b)));
+  } catch { wasm = load(); text.value = ""; }
+  if (text.value.trim()) return run();
+  sum.textContent = "There is no text in this file that can be read. A scan has none; copy the references from another source.";
+}
+go.onclick = run;
+text.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run(); };
+$("file").onchange = (e) => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ""; };
+addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("over"); });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("over"); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
+copy.onclick = async () => {
+  await navigator.clipboard.writeText(`${sum.textContent}\n\n` + shown.map((r) => [`${r.state.toUpperCase()} [${line(r)}] ${r.said}`, r.why, r.title && `${r.title} ${[r.by, r.year].filter(Boolean).join(", ")} ${r.link}`].filter(Boolean).join("\n  ")).join("\n\n"));
+  copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy the result"), 1500);
+};
+// The example comes with its result.
+fetch("example.json").then((r) => r.json()).then((all) => { if (!turn && text.value === text.defaultValue) show(all, true); }).catch(() => {});

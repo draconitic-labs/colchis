@@ -13,6 +13,7 @@ colchis: web search, page reading and typed data sources for agents
   colchis map <site> [words] [--limit N]
   colchis crawl <url> [--limit N] [--depth N] [--wide]
   colchis extract <url> name=css ...         name=css@attr for an attribute, name=css* for a list
+  colchis verify <file|url|->                check the sources of a draft, a paper or a reference list
   colchis library [words]                    list data providers, or show the ones that match
   colchis get <provider.operation> [value] [key=value]... [--limit N]
   colchis papers|code|law <question>         search one kind of source
@@ -24,7 +25,7 @@ Add --json to any command for structured output.
 Settings: COLCHIS_DATA, COLCHIS_CACHE_MB (512), COLCHIS_CONTACT, COLCHIS_COMMERCIAL, HTTPS_PROXY,
 SSL_CERT_FILE, and optional provider keys listed by 'colchis doctor'.";
 
-const COMMANDS: &[&str] = &["search", "read", "map", "crawl", "extract", "library", "get", "papers", "code", "law", "mcp", "doctor", "cache", "check", "help", "version"];
+const COMMANDS: &[&str] = &["search", "read", "map", "crawl", "extract", "verify", "library", "get", "papers", "code", "law", "mcp", "doctor", "cache", "check", "help", "version"];
 
 const MCP_HINT: &str = "\
 colchis mcp is started by an agent, which talks to it over standard input. To add it:
@@ -177,6 +178,18 @@ fn main() -> ExitCode {
             set("fields", f.into());
             "extract"
         }
+        "verify" => {
+            if first.contains("://") {
+                set("url", first.into());
+            } else {
+                match colchis::verify::file_text(if first.is_empty() { "-" } else { &first }) {
+                    Ok(t) => set("text", t.into()),
+                    Err(e) => return fail(&e),
+                }
+            }
+            set("seconds", 900.into());
+            "verify"
+        }
         "library" => {
             set("find", joined.into());
             "library"
@@ -228,7 +241,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         c => {
-            let near = COMMANDS.iter().find(|k| near(c, k)).map(|k| format!("Did you mean '{k}'? ")).unwrap_or_default();
+            let near = COMMANDS.iter().find(|k| colchis::text::near(c, k)).map(|k| format!("Did you mean '{k}'? ")).unwrap_or_default();
             return fail(&format!("unknown command '{c}'. {near}See: colchis help"));
         }
     };
@@ -248,15 +261,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// One slip away: a letter missing, added, changed or swapped.
-fn near(a: &str, b: &str) -> bool {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let (ra, rb) = (&a[same..], &b[same..]);
-    let skip = |r: &[char], n: usize| r.get(n..).unwrap_or_default().to_vec();
-    skip(ra, 1) == rb || ra == skip(rb, 1) || skip(ra, 1) == skip(rb, 1) || (ra.len() > 1 && rb.len() > 1 && ra[0] == rb[1] && ra[1] == rb[0] && ra[2..] == rb[2..])
-}
-
 fn fail(e: &str) -> ExitCode {
     eprintln!("colchis: {e}");
     ExitCode::FAILURE
@@ -272,7 +276,7 @@ fn say(text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::near;
+    use colchis::text::near;
     #[test]
     fn slips() {
         for w in ["serch", "saerch", "seaarch", "searhc", "seorch"] {

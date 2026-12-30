@@ -134,7 +134,7 @@ jobs:
       - if: always()
         run: |
           gemini extensions install https://github.com/draconitic-labs/colchis --consent
-          gemini extensions list | tee /dev/stderr | grep colchis
+          gemini extensions list 2>&1 | tee /dev/stderr | grep colchis
       - if: always()
         run: |
           curl -fsSLO https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.mcpb

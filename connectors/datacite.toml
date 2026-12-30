@@ -20,3 +20,19 @@ classes = ["dataset"]
 direct = true
 sample = { q = "arctic sea ice extent" }
 expect = "(?i)sea ice"
+
+[[op]]
+id = "doi"
+about = "The record behind any DOI, whichever agency registered it."
+params.doi = { about = "DOI such as 10.5281/zenodo.1003150." }
+url = "https://doi.org/{doi|raw}"
+headers = { accept = "application/vnd.citationstyles.csl+json" }
+items = ""
+title = "{title}"
+link = "https://doi.org/{DOI}"
+date = "{issued.date-parts.0.0}-{issued.date-parts.0.1|or:1|pad:2}-{issued.date-parts.0.2|or:1|pad:2}"
+fields = { doi = "DOI", authors = "author.*.family", venue = "container-title", publisher = "publisher", type = "type" }
+direct = true
+ttl_h = 168
+sample = { doi = "10.5281/zenodo.1003150" }
+expect = "Citation File Format"

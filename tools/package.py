@@ -114,7 +114,7 @@ def universal():
 
 def bundle():
     """One file that Claude Desktop installs with a double click."""
-    tools = [("search", "Answers a question with passages, sources and dates."), ("read", "Up to 10 pages or PDFs as Markdown."), ("map", "Lists a site's pages."), ("crawl", "Reads a section of a site and keeps it for later searches."), ("extract", "Pulls named fields out of a page with CSS selectors."), ("library", "Finds a data source and shows how to call it."), ("get", "Fetches typed records from a data source.")]
+    tools = [("search", "Answers a question with passages, sources and dates."), ("read", "Up to 10 pages or PDFs as Markdown."), ("map", "Lists a site's pages."), ("crawl", "Reads a section of a site and keeps it for later searches."), ("extract", "Pulls named fields out of a page with CSS selectors."), ("verify", "Checks that the sources of a text exist, are the works it says, were not retracted, and hold the words quoted from them."), ("library", "Finds a data source and shows how to call it."), ("get", "Fetches typed records from a data source.")]
     run = lambda f: {"command": f"${{__dirname}}/{f}", "args": ["mcp"]}
     manifest = {
         "manifest_version": "0.3",

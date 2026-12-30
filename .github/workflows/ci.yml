@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -19,3 +20,14 @@ jobs:
       # The tests use a server inside the test program and never touch the internet.
       - run: cargo test --locked
       - run: python3 tools/notices.py --check
+
+  web:
+    # The page at draconitic.com/check-references runs the same reference checks in the browser.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build --release --locked --target wasm32-unknown-unknown --manifest-path web/Cargo.toml
+      - run: cp web/target/wasm32-unknown-unknown/release/colchis_web.wasm web/check.wasm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: check-references, path: web/check.* }

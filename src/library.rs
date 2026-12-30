@@ -291,7 +291,11 @@ impl Library {
         let url = fill(&o.url, &Value::Null, &vars, true);
         let body = o.body.as_ref().map(|b| fill_json(b, &vars));
         let (bytes, fetched) = self.request(net, p, o, &url, body, key.as_deref(), deadline)?;
-        let data = parse(&bytes, &o.format).map_err(|e| Refusal::Unsupported(format!("{}: {e}", p.title)))?;
+        let cached = |secs| net.store.put_raw(&format!("api:{url} {}", o.body.as_ref().map(|b| fill_json(b, &vars)).unwrap_or_default()), &bytes, secs);
+        let data = parse(&bytes, &o.format).map_err(|e| {
+            cached(60);
+            Refusal::Unsupported(format!("{}: {e}", p.title))
+        })?;
         let mut records = vec![];
         let picked = path(&data, &insert(&o.items, &vars));
         let mut items: Vec<&Value> = match picked.as_slice() {
@@ -331,7 +335,7 @@ impl Library {
         }
         if records.is_empty() {
             // An empty answer may be a passing fault, so it is not worth keeping for long.
-            net.store.put_raw(&format!("api:{url} {}", o.body.as_ref().map(|b| fill_json(b, &vars)).unwrap_or_default()), &bytes, 300);
+            cached(300);
             if let Some(e) = ["error", "message", "messages"].iter().find_map(|k| data.get(k)).filter(|e| !e.is_null() && !scalar(e).is_empty()) {
                 return Err(Refusal::Unsupported(format!("{} answered: \"{}\"", p.title, scalar(e).chars().filter(|c| !c.is_control()).take(160).collect::<String>())));
             }

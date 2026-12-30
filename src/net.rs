@@ -321,8 +321,9 @@ impl Net {
             if !req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept")) {
                 b = b.header("accept", if req.page { "text/html, text/markdown;q=0.9, application/pdf;q=0.8, */*;q=0.5" } else { "*/*" });
             }
-            // Caller headers can carry a key, so they never follow a redirect to another host.
-            for (k, v) in req.headers.iter().filter(|_| host == first_host) {
+            // Caller headers can carry a key, so they never follow a redirect to another host. The
+            // format asked for is no secret, and the DOI resolver passes it on.
+            for (k, v) in req.headers.iter().filter(|(k, _)| host == first_host || k.eq_ignore_ascii_case("accept")) {
                 b = b.header(k, v);
             }
             let sent = match &req.body {

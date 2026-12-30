@@ -204,6 +204,15 @@ pub fn weight(term: &str) -> f32 {
     }
 }
 
+/// One slip away: a letter missing, added, changed or swapped.
+pub fn near(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let (ra, rb) = (&a[same..], &b[same..]);
+    let skip = |r: &[char], n: usize| r.get(n..).unwrap_or_default().to_vec();
+    skip(ra, 1) == rb || ra == skip(rb, 1) || skip(ra, 1) == skip(rb, 1) || (ra.len() > 1 && rb.len() > 1 && ra[0] == rb[1] && ra[1] == rb[0] && ra[2..] == rb[2..])
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Passage {
     pub heading: String,
@@ -434,6 +443,29 @@ pub fn plain(md: &str) -> String {
     }
     out.push_str(rest);
     out.replace("**", "")
+}
+
+/// One page without trailing blanks. Where an empty line follows almost every line, as in text set
+/// with wide spacing, those empty lines say nothing and are dropped.
+pub fn even(page: &str) -> String {
+    let lines: Vec<&str> = page.trim().lines().map(str::trim_end).collect();
+    let pairs = lines.windows(2).filter(|w| !w[0].is_empty()).count();
+    let spaced = lines.windows(2).filter(|w| !w[0].is_empty() && w[1].is_empty()).count();
+    let wide = pairs > 6 && spaced * 10 > pairs * 8;
+    let mut out: Vec<&str> = vec![];
+    let mut empty = 0;
+    for l in lines {
+        if l.is_empty() {
+            empty += 1;
+            continue;
+        }
+        if empty > usize::from(wide) {
+            out.push("");
+        }
+        empty = 0;
+        out.push(l);
+    }
+    out.join("\n")
 }
 
 #[cfg(test)]

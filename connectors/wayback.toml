@@ -13,7 +13,7 @@ params.date = { about = "yyyymmdd. Empty for the newest.", default = "" }
 url = "https://archive.org/wayback/available?url={url}&timestamp={date}"
 items = "archived_snapshots.closest"
 title = "Saved copy of {url}"
-link = "{url}"
+link = "{.url}"
 fields = { address = "url", saved = "timestamp", status = "status" }
 direct = true
 sample = { url = "example.com" }

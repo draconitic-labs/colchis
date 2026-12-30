@@ -1,4 +1,5 @@
 //! Colchis: web search, page reading and typed data sources for agents, on your own machine.
+pub mod cite;
 pub mod finder;
 pub mod html;
 pub mod library;
@@ -11,7 +12,9 @@ pub mod search;
 pub mod site;
 pub mod store;
 pub mod text;
+pub mod verify;
 pub mod wikitext;
+pub mod word;
 
 use library::Library;
 use net::Net;

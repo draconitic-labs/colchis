@@ -7,6 +7,7 @@ Colchis reads web pages and PDFs into Markdown, searches inside the sites you na
 $ colchis https://www.rfc-editor.org/rfc/rfc9110.html --find "what does 422 mean"
 $ colchis "What is the default max-age of a preflight response?" --sites developer.mozilla.org
 $ colchis get pypi.package numpy
+$ colchis verify draft.md
 ```
 
 Every answer links to its source, and the link opens at the passage.
@@ -21,9 +22,9 @@ Every answer links to its source, and the link opens at the passage.
 | Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
 | Homebrew | `brew install draconitic-labs/tap/colchis` |
 | Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
-| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.2.1/colchis-npm.tgz` |
+| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.0/colchis-npm.tgz` |
 | Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
-| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.2.1 --locked` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.0 --locked` |
 
 The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 
@@ -60,6 +61,7 @@ Any other MCP client, with `colchis` installed:
 | `map` | Lists a site's pages from its sitemap and links. |
 | `crawl` | Reads a section of a site and keeps it for later searches. |
 | `extract` | Pulls named fields out of a page with CSS selectors. |
+| `verify` | Checks the sources of a text: whether each exists, is the work the text says it is, was retracted, and holds the words quoted from it. |
 | `library` | Finds a data source and shows how to call it. |
 | `get` | Fetches typed records from that source. |
 
@@ -79,7 +81,7 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 
 ## How it treats websites
 
-Colchis sends one name to every site, `Colchis/0.2.1 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+Colchis sends one name to every site, `Colchis/0.3.0 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
 
 An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 

@@ -1,0 +1,26 @@
+[package]
+name = "colchis-web"
+version = "0.3.0"
+edition = "2024"
+publish = false
+description = "The reference checks of Colchis, for a page in a browser."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+regex = "1"
+serde_json = "1"
+pdf-extract = "0.12"
+flate2 = "1"
+roxmltree = "0.21"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[workspace]
