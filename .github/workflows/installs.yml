@@ -1,0 +1,150 @@
+name: Installs
+# Runs every public install line on a clean machine, by hand and once a week.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+permissions:
+  contents: read
+env:
+  # Five things a newcomer would try, with $COLCHIS as the way to start it.
+  TRY: |
+    set -e
+    $COLCHIS --version
+    $COLCHIS https://example.com | grep "Example Domain"
+    $COLCHIS https://arxiv.org/pdf/1706.03762 | grep -m1 "Attention Is All You Need"
+    $COLCHIS get pypi.package numpy | grep '"numpy'
+    echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"try","version":"1"}}}' | $COLCHIS mcp | grep -o '"name":"colchis"'
+jobs:
+  script:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: ubuntu-24.04, image: "debian:stable-slim", first: "apt-get update -q && apt-get install -yq curl ca-certificates" }
+          - { on: ubuntu-24.04, image: "ubuntu:20.04", first: "apt-get update -q && apt-get install -yq wget ca-certificates" }
+          - { on: ubuntu-24.04, image: "alpine:latest", first: "true" }
+          - { on: ubuntu-24.04, image: "fedora:latest", first: "true" }
+          - { on: ubuntu-24.04-arm, image: "debian:stable-slim", first: "apt-get update -q && apt-get install -yq curl ca-certificates" }
+    runs-on: ${{ matrix.on }}
+    container: ${{ matrix.image }}
+    defaults: { run: { shell: sh } }
+    steps:
+      - run: ${{ matrix.first }}
+      - run: (command -v curl >/dev/null && curl -fsSL https://draconitic.com/colchis/install.sh || wget -qO- https://draconitic.com/colchis/install.sh) | sh
+      - run: sh -c "$TRY"
+        env: { COLCHIS: colchis }
+
+  mac:
+    strategy:
+      fail-fast: false
+      matrix: { on: [macos-15, macos-15-intel] }
+    runs-on: ${{ matrix.on }}
+    steps:
+      - run: curl -fsSL https://draconitic.com/colchis/install.sh | sh
+      - run: sh -c "$TRY"
+        env: { COLCHIS: /Users/runner/.local/bin/colchis }
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - shell: powershell
+        run: irm https://draconitic.com/colchis/install.ps1 | iex
+      - shell: bash
+        run: |
+          export COLCHIS="$(cygpath "$LOCALAPPDATA")/Programs/colchis/colchis.exe"
+          sh -c "$TRY"
+
+  brew:
+    strategy:
+      fail-fast: false
+      matrix: { on: [macos-15, ubuntu-24.04] }
+    runs-on: ${{ matrix.on }}
+    steps:
+      - run: |
+          command -v brew || echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - run: brew install draconitic-labs/tap/colchis
+      - run: brew test colchis
+      - run: sh -c "$TRY"
+        env: { COLCHIS: colchis }
+
+  scoop:
+    runs-on: windows-2025
+    steps:
+      - shell: powershell
+        run: |
+          iex "& {$(irm https://get.scoop.sh)} -RunAsAdmin"
+          scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json
+          colchis --version
+          colchis https://example.com
+
+  uvx:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ghcr.io/astral-sh/uv:debian-slim" }
+          - { image: "ghcr.io/astral-sh/uv:alpine" }
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    defaults: { run: { shell: sh } }
+    steps:
+      - run: sh -c "$TRY"
+        env: { COLCHIS: "uvx --index https://draconitic.com/simple colchis" }
+
+  npx:
+    strategy:
+      fail-fast: false
+      matrix: { image: ["node:22-slim", "node:24-alpine"] }
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    defaults: { run: { shell: sh } }
+    steps:
+      - run: sh -c "$TRY"
+        env: { COLCHIS: "npx -y https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz" }
+
+  npx-other:
+    strategy:
+      fail-fast: false
+      matrix: { on: [macos-15, windows-2025] }
+    runs-on: ${{ matrix.on }}
+    steps:
+      - shell: bash
+        run: sh -c "$TRY"
+        env: { COLCHIS: "npx -y https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz" }
+
+  container:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sh -c "$TRY"
+        env: { COLCHIS: "docker run -i --rm ghcr.io/draconitic-labs/colchis" }
+
+  cargo:
+    runs-on: ubuntu-24.04
+    container: rust:slim
+    steps:
+      - run: cargo install --git https://github.com/draconitic-labs/colchis --locked
+      - run: sh -c "$TRY"
+        env: { COLCHIS: colchis }
+
+  agents:
+    # Each agent's own command line adds the plugin and starts its server.
+    runs-on: ubuntu-24.04
+    steps:
+      - run: npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli
+      - run: |
+          claude plugin marketplace add draconitic-labs/colchis
+          claude plugin install colchis@colchis
+          claude mcp list | tee /dev/stderr | grep -i "colchis.*connected"
+      - if: always()
+        run: |
+          codex plugin marketplace add draconitic-labs/colchis
+          codex plugin list | tee /dev/stderr | grep colchis
+      - if: always()
+        run: |
+          gemini extensions install https://github.com/draconitic-labs/colchis --consent
+          gemini extensions list | tee /dev/stderr | grep colchis
+      - if: always()
+        run: |
+          curl -fsSLO https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.mcpb
+          unzip -q colchis.mcpb manifest.json && npx -y @anthropic-ai/mcpb validate manifest.json
