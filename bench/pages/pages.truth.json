@@ -1,0 +1,442 @@
+{
+ "https://github.com/gianklug/esp-dect": {
+  "status": 200,
+  "title": "GitHub - ESP-DECT/esp-dect · GitHub",
+  "sentences": [
+   "Stop the bridge before you use tools/esp_cmd.py or flash.",
+   "Home Assistant Assist (speech to text, agent, text to speech), entity menus, service calls",
+   "The original ESP32 and the ESP32-C series have different radios and are not supported.",
+   "At 1.9 GHz, 1 kHz is about 530 ppb.",
+   "Calls from the handset, release from either side"
+  ]
+ },
+ "https://devin.ai/blog/neon-vs-opus": {
+  "status": 200,
+  "title": "Neon vs Opus: we measured what benchmarks can’t tell you | Devin",
+  "sentences": [
+   "We gave both models a failed GitHub Actions run on pallets/flask and asked for the mypy errors from the typing job without editing any code.",
+   "Every correction, unrequested edit, or status nudge adds extra turns and delays on top of the coding itself.",
+   "Some are facts read from the session’s metadata, like whether a PR was merged and how long the session ran.",
+   "When the obvious path hits a wall, Opus is far more likely to stop and hand the problem back to the user, while Neon looks one step further for a workaround.",
+   "Both models knew they could reproduce the check locally without touching the repo."
+  ]
+ },
+ "https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug": {
+  "status": 200,
+  "title": "A 17 year old macOS bug",
+  "sentences": [
+   "There’s the Trust Store, which is seeded with CA certificates through Apple’s root program.",
+   "Ideally, GitHub Actions would have mitigated this for us by patching /etc/ssl/cert.pem directly in their own macOS base images.",
+   "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21",
+   "As far as I can tell, it’s been lurking in macOS since 2009 (or 2001, depending on how you count).",
+   "TL;DR: There’s a 17 year old bug in macOS’s install -C that can make pre-existing HFS-compressed files appear empty when they aren’t."
+  ]
+ },
+ "https://www.strandmark.net/noquant.html": {
+  "status": 200,
+  "title": "Quantifier Elimination — noquant",
+  "sentences": [
+   "Hartley & Zisserman (Result 9.19) show that a single 3D point in front of both cameras picks out the true pose: in (R, −t) the point lies behind both cameras, and in both twisted poses it lies in front of one and behind the other.",
+   "Among all triangles with a fixed perimeter, which shape has the largest area?",
+   "Eliminates z ∈ ℂ from f(z) = z and |f′(z)| < 1 for f(z) = z² + c to derive the degree-4 Mandelbrot main cardioid.",
+   "Before falling back to full CAD, it applies faster exact methods whenever possible—including linear Simplex, Gröbner bases for polynomial equations, sum-of-squares certificates, and piecewise-affine composition.",
+   "Motzkin’s Non-SOS Polynomial, Thom’s Cusp & Complex Maps"
+  ]
+ },
+ "https://www.virtu.is/p/simulated-violin": {
+  "status": 200,
+  "title": "A Playable Violin Simulation - by busycursor - virtu.is",
+  "sentences": [
+   "The first version of the simulation then solved that system to get the complex resonances of the actual instrument.",
+   "As it is a \"real\" instrument that responds mostly like a real one, and learning violin isn't too easy, I needed to teach something to play the violin.",
+   "When I tried to simulate resonances and double stops it fell apart.",
+   "Does the string slip or glide evenly across the string?",
+   "I should go into that process in a separate post at some point, but \"a viola is just a bigger violin\" is... well, viola player jokes aside..."
+  ]
+ },
+ "https://events.ccc.de/congress/2026/infos/startpage.html": {
+  "status": 200,
+  "title": "40C3: Model Citizens",
+  "sentences": [
+   "The info pages are the main source for all information around Congress.",
+   "c3nav, the constantly updated digital map of the Congress venue.",
+   "Schedule of all curated events on stages during Congress.",
+   "Aggregated schedule of all events and parties: curated and community-made during Congress",
+   "Make calls using your DECT phone, SIP client or even a SIM card."
+  ]
+ },
+ "https://www.pgbouncer.org/changelog.html#pgbouncer-126x": {
+  "status": 200,
+  "title": "PgBouncer changelog",
+  "sentences": [
+   "2020-06-11 - PgBouncer 1.14.0 - “La ritrovata magia”",
+   "Disable cleanup - it breaks takeover and is not useful for production loads.",
+   "2019-08-27 - PgBouncer 1.11.0 - “Instinct for Greatness”",
+   "Setting default_pool_size to 0 means unlimited size.",
+   "Add the client host IP address and port to application_name."
+  ]
+ },
+ "https://www.wired.com/story/former-student-tricked-me-for-new-york-times-story-about-ai/": {
+  "status": 200,
+  "title": "A Former Student Tricked Me for a New York Times Story About AI. He Missed the Point | WIRED",
+  "sentences": [
+   "It has always been impossible to ensure that every student who walks away with a diploma “earned it.” But one of the key differences between traditional colleges and online schools isn’t that the latter is easier for cheaters to access; it’s that they are an easier target because they—and the people who attend them—have less political clout.",
+   "Online institutions have often been cast as easy targets in the narrative about AI making it easy to cheat; there is a question of whether the solution should be a return to exclusively in-person learning.",
+   "Consider the One Big Beautiful Bill SNAP cuts that have created stricter work requirements for those trying to access food.",
+   "Vibe Printing Is the Future of Manufacturing",
+   "But it is important to examine work critically."
+  ]
+ },
+ "https://www.alphaxiv.org/abs/2612.birch-and-swinnerton-dyer-rank-conjecture": {
+  "status": 200,
+  "title": "On the Birch and Swinnerton-Dyer Conjecture for elliptic curves over Q | alphaXiv",
+  "sentences": [
+   "The conjecture of Birch and Swinnerton-Dyer for certain elliptic curves with complex multiplication 04 Sep 2023",
+   "In 1922, Louis Mordell proved that every rational solution on a given elliptic curve could be generated from a finite collection of starting points.",
+   "The conjecture dates back to 1958, when Bryan Birch and Peter Swinnerton-Dyer began running experiments on an early computer at Cambridge.",
+   "Wiles himself wrote the official Millennium Prize statement for the conjecture.",
+   "The rank conjecture of Birch and Swinnerton-Dyer for elliptic curves over Q:"
+  ]
+ },
+ "https://moonotype.jross.dev/": {
+  "status": 200,
+  "title": "Moonotype Reference Manual",
+  "sentences": [
+   "If you see error: out of fuel, add spaces to the end of the line.",
+   "Do not deploy.\") else print(\"Not a Friday.",
+   "One 18 inch pizza or two 12 inch pizzas.",
+   "There are no other tables, floats, closures or modules.",
+   "pre { font-family: Moonotype; font-feature-settings: \"calt\", \"curs\"; letter-spacing: 0; white-space: pre; }"
+  ]
+ },
+ "https://www.smithsonianmag.com/air-space-magazine/we-built-saturn-v-180964759/": {
+  "status": 200,
+  "title": "We Built the Saturn V",
+  "sentences": [
+   "Well, this being a dummy bird, it was bolted to the inside of a ring.",
+   "Around the [test] stands we had a lagoon so that you could bring the barge right up to the stands.",
+   "There was no such thing as saying you couldn’t do something.",
+   "Army (later NASA) team in Huntsville, Alabama, to lead the effort.",
+   "To the conservative breed of old rocketeers who had learned the hard way that it never seemed to pay to introduce more than one major change between flight tests, George’s ideas had an unrealistic ring."
+  ]
+ },
+ "https://www.ownyourphone.org/": {
+  "status": 200,
+  "title": "They take your phone. We fight back. | Own Your Phone",
+  "sentences": [
+   "Nobody should need one company's system to pay, use public services or prove who they are.",
+   "We collect 1 million signatures, with a minimum number in at least 7 EU countries",
+   "When its updates end, the phone's useful life ends too.",
+   "Unconditional bootloader unlocking on all hardware, without manufacturer permission or warranty loss.",
+   "Tech giants won't unlock our hardware voluntarily."
+  ]
+ },
+ "https://arstechnica.com/information-technology/2023/07/the-ibm-mainframe-how-it-runs-and-why-it-survives/": {
+  "status": 200,
+  "title": "The IBM mainframe: How it runs and why it survives - Ars Technica",
+  "sentences": [
+   "Maintaining “dusty deck” applications requires a lot of effort, and older banks and insurance companies are at a competitive disadvantage compared to the nimble, younger fintech companies.",
+   "Running multiple languages in the same server to increase performance and reduce overhead.",
+   "Z/OS evolved and matured on a separate evolutionary course from UNIX and Linux.",
+   "Mainframes also run application servers as part of the software stack.",
+   "It was designed to be self-documenting, with an English-like syntax that unfortunately makes it extremely verbose."
+  ]
+ },
+ "https://codon.org.uk/~mjg59/blog/p/anacron-was-backdoored-what-now/": {
+  "status": 200,
+  "title": "Anacron was backdoored, what now",
+  "sentences": [
+   "In this case the effective upstream for Anacron is also the Debian maintainer, but also the backdoor was embedded sufficiently weirdly that maintainer review wouldn’t obviously have flagged it.",
+   "I don’t think it’s reasonable to blame the maintainer here.",
+   "We’re plausibly at the point where we can find backdoors in proprietary software about as easily as we can in free software.",
+   "How do we best benefit our users and free software?",
+   "This could have been something worse and it could have gone unnoticed and it could have sat around for years."
+  ]
+ },
+ "https://jaywamsted.substack.com/p/i-dont-want-to-brag-but-i-solved": {
+  "status": 200,
+  "title": "I Don’t Want to Brag But I Solved Cell Phones in the Classroom",
+  "sentences": [
+   "I know because I tried several iterations over the years before I finally figured out the secret to success.",
+   "But be prepared to let your phone have a rest, too.",
+   "They just need some help getting on board with a plan.",
+   "It took me twenty-one years, but I finally did it.",
+   "Students on Netflix, students on TikTok, students FaceTiming with a friend in the classroom next door."
+  ]
+ },
+ "https://www.washingtonpost.com/world/2026/12/24/astronauts-conduct-christmas-eve-spacewalk-repair-iss/": {
+  "status": 200,
+  "title": "Astronauts conduct Christmas Eve spacewalk to repair ISS - The Washington Post",
+  "sentences": [
+   "Two astronauts are spending their Christmas weekend outside the International Space Station, making spacewalks on Thursday and Saturday to replace a failed pump module.",
+   "NASA’s Anil Menon and the Canadian Space Agency’s Joshua Kutryk started work Thursday morning to remove the module, which helps keep the station from overheating.",
+   "Washington Supreme Court upholds pause on trans sports ban",
+   "China used Cuba to collect intelligence on U.S., new Pentagon report says",
+   "Breaking news email alerts for major happenings around the world."
+  ]
+ },
+ "https://eieio.games/shellvetica/": {
+  "status": 200,
+  "title": "The Shellvetica Font Operating System",
+  "sentences": [
+   "Here is a video of Shellvetica running in Apple's \"Pages\" app.",
+   "If this happens, you may try deleting some commands.",
+   "Type $ followed by a command to run the command.",
+   "You may report other bugs with Shellvetica to eieiogames@gmail.com, but the team does not guarantee a response.",
+   "Then open a text editor and select the Shellvetica font."
+  ]
+ },
+ "https://yespress.io/netbsd": {
+  "status": 200,
+  "title": "NetBSD - The operating system that refuses to retire | YesPress",
+  "sentences": [
+   "Its beginning was a disagreement over software maintenance.",
+   "For more information, or to opt out click the Do Not Sell My Information button below.",
+   "The internet was indispensable to the collaboration, and it supplied the first half of the name.",
+   "NetBSD is a complete Unix-like operating system, available free of charge, whose developers have made a specialty of keeping radically different computers on speaking terms with the same software.",
+   "2025 year-end balance: $314,748 · rounded to dollars"
+  ]
+ },
+ "https://www.notebookcheck.net/Anthropic-announces-Claude-5-6-kills-guaranteed-JSON-outputs-and-bills-you-when-it-fails.1485918.0.html": {
+  "status": 200,
+  "title": "Anthropic announces Claude 5.6 kills guaranteed JSON outputs and bills you when it fails - Notebookcheck News",
+  "sentences": [
+   "The worst part is that once that limit hits, even previously compiled schemas can get blocked.",
+   "Anthropic is walking back one of its biggest API promises, leaving developers unable to count on valid JSON with Claude 5.6.",
+   "Streaming takes a hit too, showing up in chunkier bursts with pauses that can last up to 30 seconds, while pairing structured outputs with built-in web search wipes out citations completely.",
+   "Stricter rules also reject older formatting setups that used to work fine, while sending too many different schemas can burn through an organization's share of compile time and trigger rate limits or overload errors before Claude even runs.",
+   "For the past four years, I have been writing about technology on my personal Telegram channel, covering everything from smartphones and gadgets to software, Linux, privacy, and emerging technologies."
+  ]
+ },
+ "https://chipsandcheese.com/p/amds-venice-soc-navigating-the-data": {
+  "status": 200,
+  "title": "AMD’s Venice SoC: Navigating the Data Canals",
+  "sentences": [
+   "However, write and add bandwidth are within approximately 2% of each other on the two Venice parts which suggests that neither is being limited by the CCD links when not solely reading from DRAM.",
+   "Venice’s SoC is built to move a lot more data than Turin could as it should be considering the ~2.5x-ing of memory bandwidth.",
+   "In the SPEC CPU2026 runs, keeping the chips in NPS2 lifts the 9996 by about 7% in integer and 14% in floating point, with smaller gains of 4.5% and 7% on the 9686F.",
+   "The 12-core Zen 6 CCD gets three links, which means the 9686F hits its fabric ceiling around 1.25 TB/s before it can saturate DRAM.",
+   "Regardless of what NUMA configuration you go with, both Venice chips sweep in SPEC FP with Graviton 5 being able to beat the 9686F largely due to it having twice the number of cores."
+  ]
+ },
+ "https://nautil.us/check-out-the-worlds-largest-telescope-dome-perform-its-first-ever-half-turn-1287912": {
+  "status": 200,
+  "title": "Check Out the World’s Largest Telescope Dome Perform Its First Ever Half-Turn - Nautilus",
+  "sentences": [
+   "Needless to say, moving a 6,000 metric ton structure isn’t quick or easy",
+   "The main job of the ELT is to scan the skies for Earth-like planets and possible signs of life outside of Earth.",
+   "It’s also going to be tasked with looking as deep into space as possible for traces of the earliest galaxies to exist.",
+   "Behold the Extremely Large Telescope (ELT) being constructed at the European South Observatory (ESO) in Chile’s Atacama Desert.",
+   "The structure construction is expected to be completed next year."
+  ]
+ },
+ "https://geohack.toolforge.org/geohack.php?pagename=Aurunci_Mountains&params=41_19_22_N_13_39_55_E_type:mountain_region:IT_scale:100000": {
+  "status": 200,
+  "title": "GeoHack - Aurunci Mountains",
+  "sentences": [
+   "Bonzle Digital Atlas Map Terrain Slice",
+   "map.geo.admin.ch all Map",
+   "GovMap English Map Satellite",
+   "NASA FIRMS Satellite",
+   "Service Map Topo Satellite Other"
+  ]
+ },
+ "http://www.londonhearts.com/SFL/players/jimtolmie.html": {
+  "status": 200,
+  "title": "Jim Tolmie - Scotland Football League Record from 17 Mar 1980 to 17 Mar 1980 clubs - Morton",
+  "sentences": [
+   "Birthday Caps Name Goals Goals Ave",
+   "Apps Starts Sub Used Replaced",
+   "No P S Sb Off Club M No Date Cm R V Team Sc Agg Crowd Scorers",
+   "Team Ranking Total Goals",
+   "Career Length 1d Career Length in Days 1"
+  ]
+ },
+ "https://politicalgraveyard.com/bio/chandless-chapline.html": {
+  "status": 200,
+  "title": "The Political Graveyard: Index to Politicians: Chandless to Chapline",
+  "sentences": [
+   "Representative from Pennsylvania 8th District, 1946; alternate delegate to Democratic National Convention from Pennsylvania, 1948.",
+   "Lon — of Detroit, Wayne County, Mich.",
+   "Chapin, Samuel N. — of New Britain, Hartford County, Conn.",
+   "Delegate to Republican National Convention from Ohio, 1952.",
+   "Delegate to Democratic National Convention from Michigan, 1960."
+  ]
+ },
+ "https://www.qebarnet.co.uk/qe-sprinter-leading-the-way-2/": {
+  "status": 200,
+  "title": "QE sprinter leading the way - Queen Elizabeth's School",
+  "sentences": [
+   "Athletics Weekly magazine, which recently featured John in its Young Athlete profile, predicts that he could very well make it to a future Olympics as a competitor.",
+   "“I admire all the sprinters and of course Usain Bolt but my favourite is Tyson Gay.",
+   "This season, aged just 17, John has had to face the difficult transition to senior racing as he moved into the U20 age group.",
+   "John very much enjoyed this summer’s Olympics and particularly the blue riband event, the 100m.",
+   "Sixth-Former John Otugade is being tipped as one of Britain’s hot prospects for the future, following his decision to drop football and focus on athletics."
+  ]
+ },
+ "https://www.carscoops.com/2026/04/fang-cheng-bao-formula-x/": {
+  "status": 200,
+  "title": "BYD's Boxy Off-Road Brand Just Unveiled A 1,000-HP Supercar And Three Low-Slung Performance Sedans | Carscoops",
+  "sentences": [
+   "Beyond the supercar, the Formula lineup moves into more familiar territory.",
+   "Whether it travels beyond China remains unclear.",
+   "At the 2026 Beijing Auto Show, it arrived with something else entirely.",
+   "In China's fast-moving EV market, brand identities can flip in an instant.",
+   "The Formula X is the undisputed showstopper."
+  ]
+ },
+ "https://commonchemistry.cas.org/detail?cas_rn=8066-07-7": {
+  "status": 200,
+  "title": "CAS Common Chemistry",
+  "sentences": [
+   "2D Materials Beyond Graphene: A Curated Data Analysis",
+   "Boiling Point (1) 371.134±37.00 °C @ Press: 760.00 Torr",
+   "Recyclable Thermosets: Chemistry, Applications, and Industrial Readiness",
+   "Density (1) 1.152±0.06 g/cm3 @ Temp: 25 °C; Press: 760 Torr",
+   "CAS Common Chemistry is provided under the Creative Commons CC BY-NC 4.0 license."
+  ]
+ },
+ "http://www.rsssfbrasil.com/tablesr/rj1930.htm": {
+  "status": 200,
+  "title": "Rio de Janeiro Championship 1930",
+  "sentences": [
+   "07/Dec São Cristóvão 8-3 Syrio e Libanez 07/Dec Fluminense 2-2 Botafogo 07/Dec Vasco 2-1 Flamengo 07/Dec SC Brasil 0-0 Andarahy 07/Dec Bangu 5-1 América",
+   "13/Apr Andarahy 0-2 América 13/Apr São Cristóvão 1-0 Flamengo 13/Apr Bonsucesso 4-0 SC Brasil 13/Apr Fluminense 2-3 Bangu 13/Apr Vasco 3-1 Syrio e Libanez",
+   "Botafogo – Germano, Benedicto e Orlando Pessoa; C.",
+   "Author: Marcelo Leme de Arruda (marcelo.leme.arruda@gmail.com) Last updated: 20 Mar 2008",
+   "SC Brasil 8 20 3 2 15 25 78 -53 Topscorers: Ladislau (Bangu), 20 gols."
+  ]
+ },
+ "https://www.artinamericamagazine.com/news-features/magazine/from-the-aia-archives-representing-race/": {
+  "status": 200,
+  "title": "From the Archives: Representing Race",
+  "sentences": [
+   "In our November 2011 issue, art historian Sue Taylor tackled the subject of Hoffman’s infamous bronzes in a book review of Marianne Kinkel’s Races of Mankind: The Sculptures of Malvina Hoffman.",
+   "Hammond and Company, sought advance endorsements for the map, Field curator Paul Martin insisted on revisions, including a new title.",
+   "Netflix Streams Sports Live, so Why a Delay for Saudi Tennis ‘Slam’?",
+   "Still, as Kinkel reports, Hoffman’s problematic map enjoyed mass circulation, and photo reproductions of her sculptures appeared in atlases and encyclopedias for decades, while at the museum the Hall of the Races of Mankind remained unchanged, until it was belatedly dismantled in 1969.",
+   "WITH STUDIOS IN New York and Paris, a band of assistants, gold medals and other distinctions, sculptor Malvina Hoffman (1885[?]-1966) was at the height of her career when, at a dinner party in Chicago in 1929, she importuned Stanley Field for work."
+  ]
+ },
+ "https://netball.draftcentral.com.au/team/fiji/": {
+  "status": 200,
+  "title": "What Are Winning Fantasy Football Draft Tactics?",
+  "sentences": [
+   "This includes being aware of average draft positions (ADP) and adjusting strategies based on player availability and league dynamics.",
+   "Tara Irvine is a seasoned writer and editor with a passion for crafting compelling stories.",
+   "These factors significantly influence draft decisions and can provide a competitive edge (source).",
+   "From understanding league rules to selecting top-tier players, each decision shapes a team's potential.",
+   "Fantasy football has become a staple for sports enthusiasts, offering a unique blend of strategy, knowledge, and luck."
+  ]
+ },
+ "https://www.politico.com/story/2013/07/caroline-kennedy-ambassador-japan-94688.html?hp=f3": {
+  "status": 200,
+  "title": "Kennedy chosen as Japan envoy - POLITICO",
+  "sentences": [
+   "By JENNIFER EPSTEIN 07/24/2013 03:52 PM EDT",
+   "Former U.S. ambassadors to Japan include former Vice President Walter Mondale, former House Speaker Tom Foley and former Senate Majority Leaders Mike Mansfield and Howard Baker.",
+   "Ted Kennedy (D-Mass.), to endorse Obama over then-frontrunner Hillary Clinton.",
+   "Japan is one of the United States’ most important trading and military partners and accustomed since the end of World War II to having renowned American political leaders serve as envoy.",
+   "She played a prominent role, particularly in courting female voters by headlining swing state events for Obama in both his presidential campaigns."
+  ]
+ },
+ "https://www.museicapitolini.org/it/percorsi/percorsi_per_sale/pinacoteca_capitolina/sala_iii_venezia_e_il_suo_territorio_il_cinquecento/battesimo_di_cristo": {
+  "status": 200,
+  "title": "Battesimo di Cristo | Musei Capitolini",
+  "sentences": [
+   "Anton Van Dyck (Anversa 1599 - Londra 1641)",
+   "Giovanni Girolamo Savoldo (Brescia 1480 circa – dopo il 1548)",
+   "Pietro da Cortona (Pietro Berrettini, Cortona 1597 - Roma 1669)",
+   "La musica si fa strada tra le sale dei musei, si mescola alle voci del pubblico, riempie cortili e spazi monumentali.",
+   "Capitale di una florida e potente Repubblica, governata dai Dogi, Venezia è stata l’unica città ad esprimere una proposta pittorica alternativa allo stile rinascimentale umbro-toscano."
+  ]
+ },
+ "https://www.vldb.org/pvldb/vol19/p4983-srivastava.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "I will then continue with what happened in the latter part of the decade: how CODASYL attempted to adapt, why the relational camp won, and culminating in a little known news article from (I believe) 1980 titled “The Eagle Has Landed”.",
+   "In 1975 it was not settled fact that the relational model would emerge as the defacto standard for our field.",
+   "A methodology for data schema integration in the entity relationship model.",
+   "Conference Registration was $40 for ACM & SIG members, and a single hotel room was $24/night (approximately $148 in 2026 dollars).",
+   "Like RAP and CASSM, its design associated a simple LSI processor with each read/write head of a fixed head disk."
+  ]
+ },
+ "https://alpo.ge/remark.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "This argument is a descendant of Stepanov’s, but multiplicity is hard to find over the integers, corresponding to something like differentiating whole numbers.",
+   "No, Claude flew, and danced, and sparkled near that finish line.",
+   "This puts us in the rather extraordinary situation this age has made possible, in which I am presenting the world with a complete argument before having mastered a massive neighbourhood around its mathematics.",
+   "Its shadows have guided mathematicians for 150 years, and its many rhymes and reflections, even reaching physics, taught us the unity of our fields.",
+   "I had Lichtenbaum, so I knew we would have a lot of slack in fighting these K’s. 7 This is the sort of trick that intuitively to me is obviously going to be unnecessary."
+  ]
+ },
+ "https://proceedings.iclr.cc/paper_files/paper/2024/file/3cbf627fa24fb6cb576e04e689b9428b-Paper-Conference.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "Yang, Mikhail Tsirlin, Raphael Tang, Yiqin Dai, and Jimmy Lin.",
+   "The lost bit is also appended at the end of the compressed byte sequence, as explained above.",
+   "We checked whether reducing the sample rate to have longer sequences had a significant impact on the relative compression powers of the models, and we concluded that it had not.",
+   "We iteratively divide the real interval I = [0, 1) according to the model’s (conditional) probabilities and select the sub-interval corresponding to the observed symbol (e.g., I = [0, 0.45) for P (A)).",
+   "We thus recover the conditional distribution ρ(xi | x<i ) by computing 2ℓc (x<i )−ℓc (x<i xi ) , for all xi ."
+  ]
+ },
+ "https://www.scottaaronson.com/papers/bb.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "As a second example, how does the gap between BB(n) and the second -longest runtime behave, as a function of n?",
+   "One could of course go even further than this, but perhaps that’s enough for now.",
+   "To see this, recall that knowledge of BBL (n) lets us solve the halting problem for all L-programs of length at most n.",
+   "The following proposition, which is incomparable with Proposition 1, fixes this defect.",
+   "Let f1 , f2 , . . . be an enumeration of all computable functions from N to N."
+  ]
+ },
+ "https://www.uab.edu/medicine/cinl/images/KFriston_FreeEnergy_BrainTheory.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "It emphasizes the importance of top-down projections in providing predictions, by modelling perceptual inference. 41.",
+   "It emphasizes the role of functional segregation and integration (that is, message passing among cortical areas).",
+   "It considers the mapping between one set of variables (sensory states) and another (variables representing those states).",
+   "Biased competition An attentional effect mediated by competitive interactions among neurons representing visual stimuli; these interactions can be biased in favour of behaviourally relevant stimuli by both spatial and non-spatial and both bottom-up and top-down processes.",
+   "Neurobiology, Max-Planck-Institute for Biophysical Chemistry (1981). 68."
+  ]
+ },
+ "https://steamcdn-a.akamaihd.net/apps/valve/Valve_NewEmployeeHandbook.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "This book is an abbreviated encapsulation of our guiding principles.",
+   "Once you’ve read it, help us make it better for other new people.",
+   "And we’re always free to temper those goals with the long-term vision for our success as a company.",
+   "For more nuts-and-bolts information, there’s an official Valve intranet (http://intranet).",
+   "Any time you interview a potential hire, you need to ask yourself not only if they’re talented or collaborative but also if they’re capable of literally running this company, because they will be."
+  ]
+ },
+ "https://www.cs.cmu.edu/~fp/papers/clf04.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "Guards testing equality of names are easy to represent; those testing disequality of names less so.",
+   "R, N ), by contrast, is only defined if the head of R is not x.",
+   "Felty, editors, Proceedings of the 10th International Conference on Theorem Proving in Higher-Order Logics (TPHOLs’97), pages 153–169, Murray Hill, New Jersey, USA, August 1997.",
+   "By choosing carefully where to place correspondence assertions, interesting safety properties can be reduced to the correspondence property.",
+   "Linear case: if Γ; ∆1 ` N0 ⇐ A and Γ; ∆2 , x ∧:A ` N ⇐ C then Γ; ∆1 , ∆2 ` N 0 ⇐ C for some N 0 ."
+  ]
+ },
+ "https://repository.essex.ac.uk/1280/1/Deconstructing_Creativity.pdf": {
+  "status": 200,
+  "title": "",
+  "sentences": [
+   "We are always constrained by both the matter we are forced to work with and an audience we are trying to communicate with.",
+   "Asserting that creativity is about creating novelty may seem little more than a tautology.",
+   "By valorising originality, one hides away notions of production and work, not to mention history.",
+   "A Singular Modernity: Essay on the Ontology of the Present.",
+   "This device allowed him to leap past old aesthetic questions of craft, medium and taste to new questions that were potentially ontological (“what is art?”), epistemological (“how do we know it?”), and institutional (“who determines it?”)."
+  ]
+ }
+}

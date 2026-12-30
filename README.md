@@ -54,6 +54,8 @@ Any other MCP client, with `colchis` installed:
 { "mcpServers": { "colchis": { "command": "colchis", "args": ["mcp"] } } }
 ```
 
+The [Glama listing](https://glama.ai/mcp/servers/draconitic-labs/colchis) shows every tool and its inputs.
+
 | Tool | What it does |
 | --- | --- |
 | `search` | Answers a question with passages, sources and dates. Name `sites` whenever you can guess the publisher. |
@@ -66,6 +68,16 @@ Any other MCP client, with `colchis` installed:
 | `get` | Fetches typed records from that source. |
 
 Every tool is also a command. Run `colchis --help`, and add `--json` for structured output.
+
+## Check the sources of a text
+
+```console
+@@VERIFY@@
+```
+
+It reads Markdown, text, BibTeX, Word files, PDFs and web pages. Works are looked up in Crossref, DataCite, PubMed, arXiv, Open Library and OpenAlex, one request at a time, so a paper with forty references takes a minute or two. For a web page it opens the link and looks for the words quoted from it. "Not found" means that none of the indexes has the work: theses, reports, standards and old chapters are often missing from them, so look for the work itself before striking it out.
+
+The reference check also runs [in a browser](https://draconitic.com/check-references/).
 
 ## Where answers come from
 
@@ -113,17 +125,17 @@ Forty questions that Colchis had never been run on, asked once on 25 December 20
 
 Given the page that holds each answer, Colchis and [Trafilatura](https://github.com/adbar/trafilatura) 2.4.0 both returned the answer on 35 of 40, and Trafilatura's text was a quarter shorter. On the 60 questions used while building it, Colchis answers 48 with no site named, which shows how much tuning flatters a score.
 
-Reading pages, next to other readers, on 30 December 2026. The 40 addresses were drawn at random: 21 linked from Hacker News, 11 cited by Wikipedia articles, and 8 PDFs of up to 40 pages. Five sentences were picked at random from what Chrome showed on each page, or from the PDF. The table counts how many came back.
+Reading pages, next to other readers, on 30 December 2026. The 40 addresses were drawn at random: 21 linked from Hacker News, 11 cited by Wikipedia articles, and 8 PDFs of up to 40 pages. Five sentences were picked at random from what Chrome showed on each page, or from the PDF. The table counts how many came back. With `pdftotext` installed Colchis returned all 40 PDF sentences, but `pdftotext` also picked them, so the table has the figure without it.
 
 | Reader | Web pages, of 160 | PDFs, of 40 | Pages with nothing back | Middle time |
 | --- | --- | --- | --- | --- |
 | [Firecrawl](https://www.firecrawl.dev) | 149 | 38 | 1 | 1.9 s |
-| Colchis, with Chrome installed | 135 | 39 | 2 | 1.7 s |
-| Colchis | 131 | 39 | 3 | 1.7 s |
-| [Jina Reader](https://jina.ai/reader/), without a key | JINA | 39 | JNONE | JTIME s |
+| Colchis, with Chrome installed | 135 | 39 | 2 | 1.6 s |
+| Colchis | 131 | 39 | 3 | 1.6 s |
+| [Jina Reader](https://jina.ai/reader/), without a key | 130 | 39 | 5 | 2.9 s |
 | Trafilatura | 127 | 0, it reads web pages only | 11 | 0.5 s |
 
-Eight more pages turned Chrome itself away, so they are not in the table. Firecrawl returned six of them, Colchis two, Jina JWALL, Trafilatura one. Colchis obeys `robots.txt` and does not get around a refusal.
+Eight more pages turned Chrome itself away, so they are not in the table. Firecrawl returned six of them, Colchis and Jina two each, Trafilatura one. Colchis obeys `robots.txt` and does not get around a refusal. Jina gave nothing for three pages, one of these eight among them, because it was blocking those sites for everyone without a key; later tries that afternoon met the same block.
 
 `bench/` holds the questions, pages, scripts and raw scores.
 

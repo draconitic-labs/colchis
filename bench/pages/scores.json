@@ -1,0 +1,1251 @@
+[
+ {
+  "url": "https://github.com/gianklug/esp-dect",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 18084,
+    "seconds": 2.82
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 16121,
+    "seconds": 1.57
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 16121,
+    "seconds": 2.14
+   },
+   "jina": {
+    "found": 5,
+    "characters": 17549,
+    "seconds": 2.33
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 15646,
+    "seconds": 1.46
+   }
+  }
+ },
+ {
+  "url": "https://devin.ai/blog/neon-vs-opus",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 11341,
+    "seconds": 1.57
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 10730,
+    "seconds": 1.59
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 10730,
+    "seconds": 2.13
+   },
+   "jina": {
+    "found": 5,
+    "characters": 11360,
+    "seconds": 3.43
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 10491,
+    "seconds": 0.75
+   }
+  }
+ },
+ {
+  "url": "https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 4,
+    "characters": 30153,
+    "seconds": 1.02
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 27504,
+    "seconds": 1.27
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 27504,
+    "seconds": 2.35
+   },
+   "jina": {
+    "found": 5,
+    "characters": 31132,
+    "seconds": 1.86
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 27391,
+    "seconds": 0.79
+   }
+  }
+ },
+ {
+  "url": "https://www.strandmark.net/noquant.html",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 64465,
+    "seconds": 3.07
+   },
+   "colchis-browser": {
+    "found": 4,
+    "characters": 44618,
+    "seconds": 1.11
+   },
+   "colchis": {
+    "found": 4,
+    "characters": 44618,
+    "seconds": 1.91
+   },
+   "jina": {
+    "found": 5,
+    "characters": 51978,
+    "seconds": 2.35
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 34594,
+    "seconds": 0.19
+   }
+  }
+ },
+ {
+  "url": "https://www.virtu.is/p/simulated-violin",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 29571,
+    "seconds": 2.88
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 21100,
+    "seconds": 1.13
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 21100,
+    "seconds": 1.81
+   },
+   "jina": {
+    "found": 5,
+    "characters": 24989,
+    "seconds": 2.32
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 19639,
+    "seconds": 0.18
+   }
+  }
+ },
+ {
+  "url": "https://events.ccc.de/congress/2026/infos/startpage.html",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 2043,
+    "seconds": 1.79
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 1490,
+    "seconds": 1.1
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 1490,
+    "seconds": 1.25
+   },
+   "jina": {
+    "found": 5,
+    "characters": 2226,
+    "seconds": 1.47
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 986,
+    "seconds": 0.54
+   }
+  }
+ },
+ {
+  "url": "https://www.pgbouncer.org/changelog.html#pgbouncer-126x",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 99776,
+    "seconds": 1.49
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 96816,
+    "seconds": 0.55
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 96816,
+    "seconds": 1.38
+   },
+   "jina": {
+    "found": 5,
+    "characters": 100251,
+    "seconds": 1.94
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 96228,
+    "seconds": 0.59
+   }
+  }
+ },
+ {
+  "url": "https://www.wired.com/story/former-student-tricked-me-for-new-york-times-story-about-ai/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 15345,
+    "seconds": 3.02
+   },
+   "colchis-browser": {
+    "found": 4,
+    "characters": 11462,
+    "seconds": 0.91
+   },
+   "colchis": {
+    "found": 4,
+    "characters": 11462,
+    "seconds": 1.09
+   },
+   "jina": {
+    "found": 4,
+    "characters": 12668,
+    "seconds": 12.64
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 11004,
+    "seconds": 0.36
+   }
+  }
+ },
+ {
+  "url": "https://www.alphaxiv.org/abs/2612.birch-and-swinnerton-dyer-rank-conjecture",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 10736,
+    "seconds": 1.65
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 8213,
+    "seconds": 1.8
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 8213,
+    "seconds": 1.05
+   },
+   "jina": {
+    "found": 5,
+    "characters": 15149,
+    "seconds": 4.56
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 6387,
+    "seconds": 0.5
+   }
+  }
+ },
+ {
+  "url": "https://moonotype.jross.dev/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 7872,
+    "seconds": 1.01
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 7872,
+    "seconds": 1.68
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 7872,
+    "seconds": 1.04
+   },
+   "jina": {
+    "found": 5,
+    "characters": 34358,
+    "seconds": 2.65
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 34257,
+    "seconds": 0.15
+   }
+  }
+ },
+ {
+  "url": "https://www.smithsonianmag.com/air-space-magazine/we-built-saturn-v-180964759/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 29340,
+    "seconds": 1.5
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 27805,
+    "seconds": 1.54
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 27805,
+    "seconds": 0.99
+   },
+   "jina": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.37,
+    "note": "HTTP 403"
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 24242,
+    "seconds": 0.24
+   }
+  }
+ },
+ {
+  "url": "https://www.ownyourphone.org/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 7884,
+    "seconds": 2.79
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 6804,
+    "seconds": 1.51
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 6804,
+    "seconds": 1.81
+   },
+   "jina": {
+    "found": 5,
+    "characters": 6205,
+    "seconds": 2.73
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 4973,
+    "seconds": 0.83
+   }
+  }
+ },
+ {
+  "url": "https://arstechnica.com/information-technology/2023/07/the-ibm-mainframe-how-it-runs-and-why-it-survives/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 35449,
+    "seconds": 1.48
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 30760,
+    "seconds": 0.97
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 30760,
+    "seconds": 0.93
+   },
+   "jina": {
+    "found": 5,
+    "characters": 31821,
+    "seconds": 7.45
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 32474,
+    "seconds": 0.49
+   }
+  }
+ },
+ {
+  "url": "https://codon.org.uk/~mjg59/blog/p/anacron-was-backdoored-what-now/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 22118,
+    "seconds": 2.7
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 3662,
+    "seconds": 2.05
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 3662,
+    "seconds": 1.97
+   },
+   "jina": {
+    "found": 5,
+    "characters": 3787,
+    "seconds": 7.72
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 3656,
+    "seconds": 0.42
+   }
+  }
+ },
+ {
+  "url": "https://jaywamsted.substack.com/p/i-dont-want-to-brag-but-i-solved",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 9397,
+    "seconds": 3.15
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 4431,
+    "seconds": 1.17
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 4431,
+    "seconds": 1.54
+   },
+   "jina": {
+    "found": 5,
+    "characters": 4528,
+    "seconds": 2.31
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 4547,
+    "seconds": 0.17
+   }
+  }
+ },
+ {
+  "url": "https://www.washingtonpost.com/world/2026/12/24/astronauts-conduct-christmas-eve-spacewalk-repair-iss/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 2,
+    "characters": 1775,
+    "seconds": 2.95
+   },
+   "colchis-browser": {
+    "found": 2,
+    "characters": 819,
+    "seconds": 1.28
+   },
+   "colchis": {
+    "found": 2,
+    "characters": 819,
+    "seconds": 1.55
+   },
+   "jina": {
+    "found": 4,
+    "characters": 18295,
+    "seconds": 8.77
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 60.43,
+    "note": "no page"
+   }
+  }
+ },
+ {
+  "url": "https://eieio.games/shellvetica/",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 2303,
+    "seconds": 0.86
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 1722,
+    "seconds": 2.37
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 1722,
+    "seconds": 1.58
+   },
+   "jina": {
+    "found": 5,
+    "characters": 1878,
+    "seconds": 1.5
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 1563,
+    "seconds": 0.25
+   }
+  }
+ },
+ {
+  "url": "https://yespress.io/netbsd",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 4,
+    "characters": 7575,
+    "seconds": 2.2
+   },
+   "colchis-browser": {
+    "found": 4,
+    "characters": 7333,
+    "seconds": 1.36
+   },
+   "colchis": {
+    "found": 4,
+    "characters": 7333,
+    "seconds": 1.15
+   },
+   "jina": {
+    "found": 4,
+    "characters": 7359,
+    "seconds": 6.37
+   },
+   "trafilatura": {
+    "found": 3,
+    "characters": 6096,
+    "seconds": 0.21
+   }
+  }
+ },
+ {
+  "url": "https://www.notebookcheck.net/Anthropic-announces-Claude-5-6-kills-guaranteed-JSON-outputs-and-bills-you-when-it-fails.1485918.0.html",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 14628,
+    "seconds": 1.8
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 7961,
+    "seconds": 1.43
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 7961,
+    "seconds": 1.4
+   },
+   "jina": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.23,
+    "note": "HTTP 403"
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 3735,
+    "seconds": 0.18
+   }
+  }
+ },
+ {
+  "url": "https://chipsandcheese.com/p/amds-venice-soc-navigating-the-data",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 18240,
+    "seconds": 2.29
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 8153,
+    "seconds": 1.72
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 8153,
+    "seconds": 1.08
+   },
+   "jina": {
+    "found": 5,
+    "characters": 13479,
+    "seconds": 4.02
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 9043,
+    "seconds": 0.15
+   }
+  }
+ },
+ {
+  "url": "https://nautil.us/check-out-the-worlds-largest-telescope-dome-perform-its-first-ever-half-turn-1287912",
+  "group": "news",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 6783,
+    "seconds": 2.19
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 6671,
+    "seconds": 0.84
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 6671,
+    "seconds": 1.9
+   },
+   "jina": {
+    "found": 4,
+    "characters": 2640,
+    "seconds": 7.82
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 2478,
+    "seconds": 0.1
+   }
+  }
+ },
+ {
+  "url": "https://geohack.toolforge.org/geohack.php?pagename=Aurunci_Mountains&params=41_19_22_N_13_39_55_E_type:mountain_region:IT_scale:100000",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 170516,
+    "seconds": 2.84
+   },
+   "colchis-browser": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 1.07,
+    "note": "robots_disallow"
+   },
+   "colchis": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 1.31,
+    "note": "robots_disallow"
+   },
+   "jina": {
+    "found": 5,
+    "characters": 87295,
+    "seconds": 2.17
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 47887,
+    "seconds": 0.74
+   }
+  }
+ },
+ {
+  "url": "http://www.londonhearts.com/SFL/players/jimtolmie.html",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 4709,
+    "seconds": 1.37
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 3312,
+    "seconds": 2.8
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 3312,
+    "seconds": 2.81
+   },
+   "jina": {
+    "found": 5,
+    "characters": 4532,
+    "seconds": 2.96
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 3807,
+    "seconds": 0.85
+   }
+  }
+ },
+ {
+  "url": "https://politicalgraveyard.com/bio/chandless-chapline.html",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 253964,
+    "seconds": 2.87
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 206709,
+    "seconds": 3.54
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 206709,
+    "seconds": 2.7
+   },
+   "jina": {
+    "found": 5,
+    "characters": 254984,
+    "seconds": 2.37
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 180981,
+    "seconds": 2.12
+   }
+  }
+ },
+ {
+  "url": "https://www.qebarnet.co.uk/qe-sprinter-leading-the-way-2/",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 2476,
+    "seconds": 2.37
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 2679,
+    "seconds": 4.07
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 2679,
+    "seconds": 2.57
+   },
+   "jina": {
+    "found": 5,
+    "characters": 33823,
+    "seconds": 3.7
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 2483,
+    "seconds": 1.14
+   }
+  }
+ },
+ {
+  "url": "https://www.carscoops.com/2026/04/fang-cheng-bao-formula-x/",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 13201,
+    "seconds": 1.25
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 5494,
+    "seconds": 1.75
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 5494,
+    "seconds": 1.68
+   },
+   "jina": {
+    "found": 5,
+    "characters": 4297,
+    "seconds": 7.19
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 4109,
+    "seconds": 0.33
+   }
+  }
+ },
+ {
+  "url": "https://commonchemistry.cas.org/detail?cas_rn=8066-07-7",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 7165,
+    "seconds": 5.74
+   },
+   "colchis-browser": {
+    "found": 1,
+    "characters": 348,
+    "seconds": 4.05
+   },
+   "colchis": {
+    "found": 1,
+    "characters": 348,
+    "seconds": 2.96
+   },
+   "jina": {
+    "found": 5,
+    "characters": 7662,
+    "seconds": 7.77
+   },
+   "trafilatura": {
+    "found": 1,
+    "characters": 299,
+    "seconds": 1.47
+   }
+  }
+ },
+ {
+  "url": "http://www.rsssfbrasil.com/tablesr/rj1930.htm",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 8853,
+    "seconds": 1.92
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 8721,
+    "seconds": 3.42
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 8721,
+    "seconds": 0.66
+   },
+   "jina": {
+    "found": 0,
+    "characters": 51,
+    "seconds": 1.34
+   },
+   "trafilatura": {
+    "found": 5,
+    "characters": 8023,
+    "seconds": 0.12
+   }
+  }
+ },
+ {
+  "url": "https://www.artinamericamagazine.com/news-features/magazine/from-the-aia-archives-representing-race/",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 4,
+    "characters": 19463,
+    "seconds": 3.26
+   },
+   "colchis-browser": {
+    "found": 4,
+    "characters": 18745,
+    "seconds": 1.6
+   },
+   "colchis": {
+    "found": 4,
+    "characters": 18745,
+    "seconds": 2.41
+   },
+   "jina": {
+    "found": 4,
+    "characters": 19129,
+    "seconds": 6.35
+   },
+   "trafilatura": {
+    "found": 4,
+    "characters": 18566,
+    "seconds": 1.36
+   }
+  }
+ },
+ {
+  "url": "https://netball.draftcentral.com.au/team/fiji/",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 0,
+    "characters": 110,
+    "seconds": 5.39
+   },
+   "colchis-browser": {
+    "found": 4,
+    "characters": 4369,
+    "seconds": 20.06
+   },
+   "colchis": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 1.32
+   },
+   "jina": {
+    "found": 0,
+    "characters": 87,
+    "seconds": 2.49
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 120,
+    "seconds": 0.3
+   }
+  }
+ },
+ {
+  "url": "https://www.politico.com/story/2013/07/caroline-kennedy-ambassador-japan-94688.html?hp=f3",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 3389,
+    "seconds": 1.94
+   },
+   "colchis-browser": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 1.15,
+    "note": "robots_disallow"
+   },
+   "colchis": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 1.42,
+    "note": "robots_disallow"
+   },
+   "jina": {
+    "found": 0,
+    "characters": 1536,
+    "seconds": 5.29
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.08,
+    "note": "no page"
+   }
+  }
+ },
+ {
+  "url": "https://www.museicapitolini.org/it/percorsi/percorsi_per_sale/pinacoteca_capitolina/sala_iii_venezia_e_il_suo_territorio_il_cinquecento/battesimo_di_cristo",
+  "group": "cited",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 47542,
+    "seconds": 2.25
+   },
+   "colchis-browser": {
+    "found": 2,
+    "characters": 3451,
+    "seconds": 1.32
+   },
+   "colchis": {
+    "found": 2,
+    "characters": 3451,
+    "seconds": 0.82
+   },
+   "jina": {
+    "found": 5,
+    "characters": 76597,
+    "seconds": 3.99
+   },
+   "trafilatura": {
+    "found": 1,
+    "characters": 716,
+    "seconds": 0.36
+   }
+  }
+ },
+ {
+  "url": "https://www.vldb.org/pvldb/vol19/p4983-srivastava.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 37375,
+    "seconds": 1.05
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 37206,
+    "seconds": 3.15
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 37130,
+    "seconds": 1.08
+   },
+   "jina": {
+    "found": 5,
+    "characters": 37382,
+    "seconds": 2.22
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.65
+   }
+  }
+ },
+ {
+  "url": "https://alpo.ge/remark.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 12827,
+    "seconds": 0.64
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 12222,
+    "seconds": 2.07
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 12237,
+    "seconds": 1.9
+   },
+   "jina": {
+    "found": 5,
+    "characters": 12281,
+    "seconds": 1.29
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.4
+   }
+  }
+ },
+ {
+  "url": "https://proceedings.iclr.cc/paper_files/paper/2024/file/3cbf627fa24fb6cb576e04e689b9428b-Paper-Conference.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 4,
+    "characters": 68419,
+    "seconds": 1.51
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 62273,
+    "seconds": 3.42
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 62280,
+    "seconds": 3.79
+   },
+   "jina": {
+    "found": 5,
+    "characters": 62574,
+    "seconds": 2.75
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 1.14
+   }
+  }
+ },
+ {
+  "url": "https://www.scottaaronson.com/papers/bb.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 85999,
+    "seconds": 1.34
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 71375,
+    "seconds": 2.44
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 71175,
+    "seconds": 2.8
+   },
+   "jina": {
+    "found": 5,
+    "characters": 71864,
+    "seconds": 2.95
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.64
+   }
+  }
+ },
+ {
+  "url": "https://www.uab.edu/medicine/cinl/images/KFriston_FreeEnergy_BrainTheory.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 107252,
+    "seconds": 1.56
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 101057,
+    "seconds": 2.17
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 102665,
+    "seconds": 2.96
+   },
+   "jina": {
+    "found": 5,
+    "characters": 102447,
+    "seconds": 3.11
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.92
+   }
+  }
+ },
+ {
+  "url": "https://steamcdn-a.akamaihd.net/apps/valve/Valve_NewEmployeeHandbook.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 57974,
+    "seconds": 2.8
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 58560,
+    "seconds": 4.72
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 58468,
+    "seconds": 3.38
+   },
+   "jina": {
+    "found": 5,
+    "characters": 59327,
+    "seconds": 10.35
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 2.74,
+    "note": "no page"
+   }
+  }
+ },
+ {
+  "url": "https://www.cs.cmu.edu/~fp/papers/clf04.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 4,
+    "characters": 101038,
+    "seconds": 1.25
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 78589,
+    "seconds": 1.95
+   },
+   "colchis": {
+    "found": 4,
+    "characters": 78489,
+    "seconds": 1.7
+   },
+   "jina": {
+    "found": 4,
+    "characters": 79364,
+    "seconds": 5.04
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.37
+   }
+  }
+ },
+ {
+  "url": "https://repository.essex.ac.uk/1280/1/Deconstructing_Creativity.pdf",
+  "group": "pdf",
+  "scores": {
+   "firecrawl": {
+    "found": 5,
+    "characters": 37979,
+    "seconds": 1.35
+   },
+   "colchis-browser": {
+    "found": 5,
+    "characters": 37438,
+    "seconds": 2.1
+   },
+   "colchis": {
+    "found": 5,
+    "characters": 37439,
+    "seconds": 1.62
+   },
+   "jina": {
+    "found": 5,
+    "characters": 37309,
+    "seconds": 2.49
+   },
+   "trafilatura": {
+    "found": 0,
+    "characters": 0,
+    "seconds": 0.69
+   }
+  }
+ }
+]
