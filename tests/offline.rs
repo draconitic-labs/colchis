@@ -144,6 +144,43 @@ fn a_rate_limit_is_remembered() {
 }
 
 #[test]
+fn a_blocked_address_waits_as_long_as_the_service_asks() {
+    let (base, seen) = serve(vec![("/a", 403, "", vec![])]);
+    let app = App::for_tests();
+    let url = format!("{base}/a");
+    let mut req = Req::api(&url, 1, soon());
+    req.rest = 86400;
+    for _ in 0..3 {
+        let e = app.net.fetch(&req).unwrap_err();
+        assert!(matches!(e, Refusal::Shut(..)) && e.to_string().contains("alone for 24 hours"), "{e}");
+    }
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_data_service_gets_one_request_at_a_time() {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/a", l.local_addr().unwrap());
+    let (open, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let app = App::for_tests();
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                let (mut c, _) = l.accept().unwrap();
+                most.fetch_max(open.fetch_add(1, SeqCst) + 1, SeqCst);
+                let _ = c.read(&mut [0; 4096]);
+                std::thread::sleep(Duration::from_millis(120));
+                open.fetch_sub(1, SeqCst);
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 2\r\n\r\nok");
+            });
+            s.spawn(|| app.net.fetch(&Req::api(&url, 1, soon())).unwrap());
+        }
+    });
+    assert_eq!(most.load(SeqCst), 1);
+}
+
+#[test]
 fn bot_checks_end_the_attempt_with_advice() {
     let (base, seen) = serve(vec![("/shop", 403, HTML, b"<title>Just a moment...</title>".to_vec())]);
     let app = App::for_tests();

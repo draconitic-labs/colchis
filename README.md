@@ -111,16 +111,21 @@ Forty questions that Colchis had never been run on, asked once on 25 December 20
 - With the site named, 10 of the 20 misses returned nothing and said why. The other 10 returned pages without the answer.
 - The two ways fail on different questions: 27 of 40 were answered by at least one.
 
-Reading the page that holds each answer, against [Trafilatura](https://github.com/adbar/trafilatura) 2.4.0:
+Given the page that holds each answer, Colchis and [Trafilatura](https://github.com/adbar/trafilatura) 2.4.0 both returned the answer on 35 of 40, and Trafilatura's text was a quarter shorter. On the 60 questions used while building it, Colchis answers 48 with no site named, which shows how much tuning flatters a score.
 
-| Reader | Answer in the text | Total length |
-| --- | --- | --- |
-| Colchis | 35 of 40 | about 189,000 tokens |
-| Trafilatura | 35 of 40 | about 145,000 tokens |
+Reading pages, next to other readers, on 30 December 2026. The 40 addresses were drawn at random: 21 linked from Hacker News, 11 cited by Wikipedia articles, and 8 PDFs of up to 40 pages. Five sentences were picked at random from what Chrome showed on each page, or from the PDF. The table counts how many came back.
 
-Two of the five pages Colchis missed led to fixes made after this run. The table was not updated for them. On the 60 questions used while building it, Colchis answers 48 with no site named, which shows how much tuning flatters a score.
+| Reader | Web pages, of 160 | PDFs, of 40 | Pages with nothing back | Middle time |
+| --- | --- | --- | --- | --- |
+| [Firecrawl](https://www.firecrawl.dev) | 149 | 38 | 1 | 1.9 s |
+| Colchis, with Chrome installed | 135 | 39 | 2 | 1.7 s |
+| Colchis | 131 | 39 | 3 | 1.7 s |
+| [Jina Reader](https://jina.ai/reader/), without a key | JINA | 39 | JNONE | JTIME s |
+| Trafilatura | 127 | 0, it reads web pages only | 11 | 0.5 s |
 
-`bench/` holds the questions, answer patterns, scripts and raw scores. No comparison with Firecrawl was made.
+Eight more pages turned Chrome itself away, so they are not in the table. Firecrawl returned six of them, Colchis two, Jina JWALL, Trafilatura one. Colchis obeys `robots.txt` and does not get around a refusal.
+
+`bench/` holds the questions, pages, scripts and raw scores.
 
 ## Settings
 

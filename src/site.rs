@@ -410,7 +410,7 @@ impl App {
                     pages.push(p);
                 }
                 Err(e) => {
-                    let stop = matches!(e, Refusal::Limited(..));
+                    let stop = matches!(e, Refusal::Limited(..) | Refusal::Shut(..));
                     failed.push((u, e));
                     if stop {
                         break;

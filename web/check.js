@@ -16,19 +16,25 @@ const bytes = (s) => new TextEncoder().encode(s);
 
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 class Unsure extends Error {}
-/** One question to an index: its answer, or null when it says there is no such thing. */
-async function ask(url, tries = 3) {
-  let r;
-  try {
-    r = await fetch(url, { signal: AbortSignal.timeout(25000) });
-  } catch {
-    if (tries > 1) return wait(2).then(() => ask(url, tries - 1));
-    throw new Unsure(`${new URL(url).hostname} did not answer.`);
+/** One question to an index: its answer, or null when it says there is no such thing. Each index
+ *  gets one question at a time, and after a refusal a longer pause each time. */
+const last = {};
+const ask = (url) => {
+  const host = new URL(url).hostname;
+  const mine = (last[host] ?? Promise.resolve()).catch(() => {}).then(() => put(host, url));
+  last[host] = mine;
+  return mine;
+};
+async function put(host, url) {
+  for (let pause = 3; ; pause *= 3) {
+    let r;
+    try { r = await fetch(url, { signal: AbortSignal.timeout(25000) }); } catch { r = null; }
+    if (r?.status === 404) return null;
+    if (r?.ok) return r.json();
+    if (r && r.status !== 429 && r.status < 500) throw new Unsure(`${host} answered ${r.status}.`);
+    if (pause > 27) throw new Unsure(r?.status === 429 ? `${host} is busy. Try again in a while.` : `${host} did not answer.`);
+    await wait(Math.max(pause, Math.min(+r?.headers.get("retry-after") || 0, 60)));
   }
-  if (r.status === 404) return null;
-  if (r.ok) return r.json();
-  if (tries > 1 && (r.status === 429 || r.status >= 500)) return wait(Math.min(+r.headers.get("retry-after") || 3, 20)).then(() => ask(url, tries - 1));
-  throw new Unsure(r.status === 429 ? `${new URL(url).hostname} is busy. Try again in a while.` : `${new URL(url).hostname} answered ${r.status}.`);
 }
 const who = "mailto=support@draconitic.com";
 const q = encodeURIComponent;
