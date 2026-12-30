@@ -21,10 +21,9 @@ Every answer links to its source, and the link opens at the passage.
 | Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
 | Homebrew | `brew install draconitic-labs/tap/colchis` |
 | Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
-| uv | `uvx --index https://draconitic.com/simple colchis` |
-| npm | `npx https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz` |
+| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.2.0/colchis-npm.tgz` |
 | Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
-| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --locked` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.2.0 --locked` |
 
 The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 

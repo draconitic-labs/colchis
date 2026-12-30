@@ -78,20 +78,6 @@ jobs:
           colchis --version
           colchis https://example.com
 
-  uvx:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { image: "ghcr.io/astral-sh/uv:debian-slim" }
-          - { image: "ghcr.io/astral-sh/uv:alpine" }
-    runs-on: ubuntu-24.04
-    container: ${{ matrix.image }}
-    defaults: { run: { shell: sh } }
-    steps:
-      - run: sh -c "$TRY"
-        env: { COLCHIS: "uvx --index https://draconitic.com/simple colchis" }
-
   npx:
     strategy:
       fail-fast: false
@@ -101,7 +87,7 @@ jobs:
     defaults: { run: { shell: sh } }
     steps:
       - run: sh -c "$TRY"
-        env: { COLCHIS: "npx -y https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz" }
+        env: { COLCHIS: "npx -y --allow-remote=all https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz" }
 
   npx-other:
     strategy:
@@ -111,7 +97,7 @@ jobs:
     steps:
       - shell: bash
         run: sh -c "$TRY"
-        env: { COLCHIS: "npx -y https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz" }
+        env: { COLCHIS: "npx -y --allow-remote=all https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz" }
 
   container:
     runs-on: ubuntu-24.04
