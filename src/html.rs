@@ -90,7 +90,10 @@ fn hidden(e: &ElementRef) -> bool {
 fn noisy(e: &ElementRef, root: bool, loose: bool) -> bool {
     let v = e.value();
     let name = v.name();
-    if DROP.contains(&name) || hidden(e) {
+    // A question in a folding list is a button inside a heading.
+    let heading = |p: ElementRef| matches!(p.value().name(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "dt");
+    let titled = name == "button" && e.parent().and_then(ElementRef::wrap).is_some_and(heading);
+    if (DROP.contains(&name) && !titled) || hidden(e) {
         return true;
     }
     if root {

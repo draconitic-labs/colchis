@@ -788,7 +788,7 @@ impl App {
             Some(i) if report.hits.is_empty() => format!("{} {}", pool[i].title, pool[i].passages.iter().map(|p| format!("{} {} ", p.heading, p.text)).collect::<String>()),
             _ => said,
         };
-        let idle = text::terms("latest newest current currently recent today now difference between");
+        let idle = text::terms("latest newest current currently recent today now difference between won win wins winner");
         report.missing = q.iter().filter(|t| !idle.contains(t) && text::coverage(std::slice::from_ref(t), &said) == 0.0).cloned().collect();
         // Say no more about failures than helps: the ones that hit likely sources.
         let good = report.coverage > 0.6;

@@ -48,7 +48,7 @@ fn tools() -> Value {
                 "offset": n("Start at this character, to continue a long page."),
                 "fresh": b("Ignore the cached copy."),
                 "whole": b("Keep menus and footers."),
-                "render": b("Run the page's JavaScript in the installed Chromium first. Slower.")
+                "render": b("Run the page's JavaScript even when the page has text without it. Pages that are empty without it are run anyway if Chromium, Chrome or Edge is installed.")
             }),
             &["urls"]
         ),
@@ -149,7 +149,8 @@ fn page_head(p: &Page) -> String {
     }
     s += &format!("read {}\n", library::day(p.fetched / 86_400));
     if let Some(n) = &p.note {
-        s += &format!("note: {n}\n");
+        let more = if p.is_shell() && outside::chromium().is_none() { " Install Chromium, Chrome or Edge and Colchis will run it." } else { "" };
+        s += &format!("note: {n}{more}\n");
     }
     s
 }
@@ -227,7 +228,7 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, form: Form) -> Result<String,
                 .map(|u| {
                     let app = app.clone();
                     std::thread::Builder::new().stack_size(4 << 20).spawn(move || {
-                        let o = ReadOpts { max_age: if fresh { 0 } else { 86_400 }, whole, ..ReadOpts::new(40) };
+                        let o = ReadOpts { max_age: if fresh { 0 } else { 86_400 }, whole, render: true, ..ReadOpts::new(40) };
                         let r = if render { app.render(&u, &o) } else { app.read(&u, &o) };
                         (u, r)
                     })

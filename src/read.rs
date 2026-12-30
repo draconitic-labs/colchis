@@ -150,7 +150,12 @@ impl App {
     pub fn render(&self, raw: &str, o: &ReadOpts) -> Result<Page, Refusal> {
         let plain = self.read_plain(raw, o)?;
         let left = o.deadline.saturating_duration_since(Instant::now()).max(Duration::from_secs(5));
-        let html = outside::rendered(&plain.url, self.net.name(), left).map_err(Refusal::Local)?;
+        let html = match outside::rendered(&plain.url, self.net.name(), left) {
+            Ok(h) => h,
+            // Without a browser there is nothing more to get. With one that failed, the plain text still counts.
+            Err(e) if outside::chromium().is_none() || plain.is_shell() => return Err(Refusal::Local(e)),
+            Err(e) => return Ok(Page { note: Some(format!("{e} This is the page without JavaScript.")), ..plain }),
+        };
         let url = Url::parse(&plain.url).map_err(|_| Refusal::BadUrl(plain.url.clone()))?;
         let page = Page { note: Some("Read after running the page's JavaScript in Chromium.".into()), ..html::extract(&html, &url, o.whole).page };
         if page.text.len() <= plain.text.len() / 2 {
