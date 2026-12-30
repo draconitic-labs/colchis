@@ -1,8 +1,2 @@
-- PDFs are read without poppler. `pdftotext` is still used where it is installed.
-- Builds for Linux on x86-64 and arm64 (static, so any distribution), macOS on Apple silicon and Intel, and Windows.
-- `colchis <address>` reads and `colchis "<question>"` searches. `colchis get pypi.package numpy` works without `name=`.
-- On a terminal, output has no markers for agents. Piped output and MCP keep them.
-- `read` exits with status 1 when no page could be read.
-- `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE` are respected.
-- Pages that are empty without JavaScript are read with the installed Chromium, Chrome or Edge, without `--render`.
-- Questions written as buttons in folding lists are kept.
+- PDFs are read on Windows when Git's own `pdftotext`, which cannot read what Colchis hands it, is on the PATH.
+- The README installs only from this repository and draconitic.com.

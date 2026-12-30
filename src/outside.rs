@@ -48,6 +48,9 @@ fn run(mut cmd: Command, input: Vec<u8>, limit: Duration, max: u64) -> Option<Ve
     (ok || !out.is_empty()).then_some(out)
 }
 
+/// First line of what our own reader prints, so nothing else is taken for the text of a PDF.
+const OURS: &str = "colchis pdf\n";
+
 /// The process behind `colchis __pdf`: a PDF on standard input, its text on standard output with
 /// a form feed after each page. A damaged file can only bring down this process.
 pub fn pdf_child() -> std::process::ExitCode {
@@ -56,18 +59,35 @@ pub fn pdf_child() -> std::process::ExitCode {
     let read = std::io::stdin().lock().read_to_end(&mut bytes).is_ok();
     let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(&bytes)).ok().and_then(Result::ok);
     match pages.filter(|_| read) {
-        Some(p) if std::io::stdout().lock().write_all(p.join("\u{c}").as_bytes()).is_ok() => std::process::ExitCode::SUCCESS,
+        Some(p) if std::io::stdout().lock().write_all(format!("{OURS}{}", p.join("\u{c}")).as_bytes()).is_ok() => std::process::ExitCode::SUCCESS,
         _ => std::process::ExitCode::FAILURE,
     }
 }
 
 /// Text of a PDF with one heading per page.
 pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
-    let (tool, args) = match which("pdftotext") {
-        Some(t) => (t, vec!["-q", "-enc", "UTF-8", "-", "-"]),
-        None => (std::env::current_exe().map_err(|e| e.to_string())?, vec!["__pdf"]),
-    };
-    let own = args.len() == 1;
+    // Git for Windows brings another pdftotext, which cannot read from standard input. When the
+    // installed one gives nothing, the reader inside Colchis gets its turn.
+    let found = which("pdftotext").and_then(|t| pdf_with(t, false, bytes.clone(), limit));
+    let own = || pdf_with(std::env::current_exe().ok()?, true, bytes, limit);
+    let out = found.or_else(own).ok_or("The PDF could not be read; it may be damaged or encrypted.")?;
+    let text = String::from_utf8_lossy(&out);
+    let mut md = String::new();
+    for (i, page) in text.split('\u{c}').enumerate() {
+        let page = even(page);
+        if !page.is_empty() {
+            md += &format!("## Page {}\n\n{page}\n\n", i + 1);
+        }
+    }
+    if md.trim().is_empty() {
+        return Err("The PDF holds no text; it is probably a scan.".into());
+    }
+    Ok(md.chars().filter(|c| !crate::html::invisible(*c)).collect())
+}
+
+/// Run one reader on a PDF, in the sandbox where there is one.
+fn pdf_with(tool: PathBuf, own: bool, bytes: Vec<u8>, limit: Duration) -> Option<Vec<u8>> {
+    let args = if own { vec!["__pdf"] } else { vec!["-q", "-enc", "UTF-8", "-", "-"] };
     let plain = || {
         let mut c = match which("prlimit") {
             Some(p) => {
@@ -115,19 +135,8 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
     probe.arg(if own { "--version" } else { "-v" });
     let works = boxed(&probe).and_then(|mut c| c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().ok()).is_some_and(|s| s.success());
     let job = if works { boxed(&plain()).unwrap_or_else(plain) } else { plain() };
-    let out = run(job, bytes, limit, 40_000_000).filter(|o| !o.is_empty()).ok_or("The PDF could not be read; it may be damaged or encrypted.")?;
-    let text = String::from_utf8_lossy(&out);
-    let mut md = String::new();
-    for (i, page) in text.split('\u{c}').enumerate() {
-        let page = even(page);
-        if !page.is_empty() {
-            md += &format!("## Page {}\n\n{page}\n\n", i + 1);
-        }
-    }
-    if md.trim().is_empty() {
-        return Err("The PDF holds no text; it is probably a scan.".into());
-    }
-    Ok(md.chars().filter(|c| !crate::html::invisible(*c)).collect())
+    let out = run(job, bytes, limit, 40_000_000).filter(|o| !o.is_empty())?;
+    if own { out.strip_prefix(OURS.as_bytes()).map(<[u8]>::to_vec) } else { Some(out) }
 }
 
 /// One page without trailing blanks. Where an empty line follows almost every line, as in text set

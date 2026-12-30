@@ -1,5 +1,6 @@
 name: Release
-# A version tag builds every package and publishes them. Run by hand, it only builds.
+# A version tag builds every package and publishes them. Run by hand on a branch, it only builds;
+# on a tag, it sends that version to the registries that did not have it yet.
 on:
   workflow_dispatch:
   push:
@@ -71,7 +72,8 @@ jobs:
       - if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Colchis ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md out/*.tar.gz out/*.sha256 out/wheels/*.whl out/colchis.mcpb out/colchis-npm.tgz out/colchis.rb out/colchis.json out/simple.html
+        run: >-
+          gh release view "$GITHUB_REF_NAME" --json tagName || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Colchis ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md out/*.tar.gz out/*.sha256 out/wheels/*.whl out/colchis.mcpb out/colchis-npm.tgz out/colchis.rb out/colchis.json out/simple.html
 
   container:
     needs: package

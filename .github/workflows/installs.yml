@@ -121,11 +121,16 @@ jobs:
       - run: |
           claude plugin marketplace add draconitic-labs/colchis
           claude plugin install colchis@colchis
+          echo "{\"projects\":{\"$PWD\":{\"hasTrustDialogAccepted\":true}}}" > ~/.claude.json.new
+          jq -s '.[0] * .[1]' ~/.claude.json ~/.claude.json.new > ~/.claude.json.both && mv ~/.claude.json.both ~/.claude.json
           claude mcp list | tee /dev/stderr | grep -i "colchis.*connected"
       - if: always()
         run: |
           codex plugin marketplace add draconitic-labs/colchis
-          codex plugin list | tee /dev/stderr | grep colchis
+          codex plugin add colchis@colchis
+          codex plugin list | tee /dev/stderr | grep "colchis.*installed" | grep -v "not installed"
+          cd ~/.codex/plugins/cache/colchis/colchis/*/
+          echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"try","version":"1"}}}' | sh ./run.sh | grep -o '"name":"colchis"'
       - if: always()
         run: |
           gemini extensions install https://github.com/draconitic-labs/colchis --consent
@@ -133,4 +138,4 @@ jobs:
       - if: always()
         run: |
           curl -fsSLO https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.mcpb
-          unzip -q colchis.mcpb manifest.json && npx -y @anthropic-ai/mcpb validate manifest.json
+          mkdir bundle && unzip -q colchis.mcpb -d bundle && npx -y @anthropic-ai/mcpb validate bundle/manifest.json
