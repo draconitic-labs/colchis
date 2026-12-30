@@ -421,10 +421,10 @@ impl Net {
 }
 
 /// The one place at a data service, given back when the answer is in.
-struct Place<'a>(&'a Store, String, i64);
+struct Place<'a>(&'a Store, String);
 impl Drop for Place<'_> {
     fn drop(&mut self) {
-        self.0.leave(&self.1, self.2);
+        self.0.leave(&self.1);
     }
 }
 impl Net {
@@ -436,7 +436,7 @@ impl Net {
             }
             // A Colchis that was killed gives its place back after a minute.
             if self.store.enter(host, left.min(60_000) + 1000) {
-                return Ok(Place(&self.store, host.into(), gap));
+                return Ok(Place(&self.store, host.into()));
             }
             std::thread::sleep(Duration::from_millis(40));
         }
@@ -468,6 +468,7 @@ fn bot_check(r: &Resp) -> bool {
         "Bot Verification",
         "Pardon Our Interruption",
         "Client Challenge",
+        "Checking your browser",
     ]
     .iter()
     .any(|m| title.contains(m))

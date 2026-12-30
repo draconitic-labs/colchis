@@ -194,9 +194,8 @@ impl Store {
         let took = self.db().execute("INSERT INTO hosts(host,next_ms,busy) VALUES(?1,0,?2) ON CONFLICT(host) DO UPDATE SET busy=?2 WHERE busy<=?3", params![host, t + ms, t]);
         took.unwrap_or(1) > 0
     }
-    /// Leave it, with a pause before the next one.
-    pub fn leave(&self, host: &str, gap_ms: i64) {
-        let _ = self.db().execute("UPDATE hosts SET busy=0, next_ms=MAX(next_ms,?2) WHERE host=?1", params![host, now_ms() + gap_ms]);
+    pub fn leave(&self, host: &str) {
+        let _ = self.db().execute("UPDATE hosts SET busy=0 WHERE host=?", [host]);
     }
 
     /// Full-text search over everything read before. `query` must already be FTS5 syntax.
@@ -283,7 +282,7 @@ mod tests {
         assert_eq!([s.refused("p", 0, 0, true), s.refused("p", 0, 0, true)], [0, 60]);
         assert_eq!(s.held("p").map(|h| h.1), Some(true));
         assert!(s.enter("e", 5000) && !s.enter("e", 5000) && s.enter("f", 5000));
-        s.leave("e", 0);
+        s.leave("e");
         assert!(s.enter("e", -1) && s.enter("e", 5000));
     }
     #[test]

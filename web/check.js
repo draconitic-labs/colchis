@@ -18,10 +18,16 @@ const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 class Unsure extends Error {}
 /** One question to an index: its answer, or null when it says there is no such thing. Each index
  *  gets one question at a time, and after a refusal a longer pause each time. */
-const last = {};
+const last = {}, from = {};
 const ask = (url) => {
   const host = new URL(url).hostname;
-  const mine = (last[host] ?? Promise.resolve()).catch(() => {}).then(() => put(host, url));
+  // Crossref allows one search a second, PubMed three requests.
+  const gap = url.includes("crossref.org/works?") ? 1000 : 350;
+  const mine = (last[host] ?? Promise.resolve()).catch(() => {}).then(async () => {
+    await wait(((from[host] ?? 0) + gap - Date.now()) / 1000);
+    from[host] = Date.now();
+    return put(host, url);
+  });
   last[host] = mine;
   return mine;
 };
@@ -36,7 +42,6 @@ async function put(host, url) {
     await wait(Math.max(pause, Math.min(+r?.headers.get("retry-after") || 0, 60)));
   }
 }
-const who = "mailto=support@draconitic.com";
 const q = encodeURIComponent;
 const crossref = (w) => ({
   title: w.title?.[0] ?? "", authors: (w.author ?? []).map((a) => a.family ?? a.name ?? ""), year: w.published?.["date-parts"]?.[0]?.[0], link: `https://doi.org/${w.DOI}`,
@@ -49,7 +54,7 @@ const datacite = (d) => {
 /** The work behind an identifier, null if there is none. */
 async function named([kind, id]) {
   if (kind === "doi") {
-    const c = await ask(`https://api.crossref.org/works/${q(id)}?${who}`);
+    const c = await ask(`https://api.crossref.org/works/${q(id)}`);
     if (c) return crossref(c.message);
     const d = await ask(`https://api.datacite.org/dois/${q(id)}`);
     if (d) return datacite(d.data);
@@ -60,19 +65,19 @@ async function named([kind, id]) {
     const d = await ask(`https://api.datacite.org/dois/${q("10.48550/arXiv." + id.replace(/v\d+$/, ""))}`);
     return d && datacite(d.data);
   }
-  const p = (await ask(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&tool=colchis&email=support@draconitic.com&id=${id}`))?.result?.[id];
+  const p = (await ask(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&tool=colchis&id=${id}`))?.result?.[id];
   const doi = p?.articleids?.find((a) => a.idtype === "doi")?.value;
   // Crossref also knows about later retractions.
-  const c = doi && (await ask(`https://api.crossref.org/works/${q(doi)}?${who}`).catch(() => null));
+  const c = doi && (await ask(`https://api.crossref.org/works/${q(doi)}`).catch(() => null));
   if (c) return crossref(c.message);
   return p && !p.error ? { title: p.title, authors: p.authors.map((a) => a.name.replace(/ \S+$/, "")), year: parseInt(p.pubdate), link: `https://pubmed.ncbi.nlm.nih.gov/${id}/` } : null;
 }
 /** Works that a reference without an identifier may mean, one index after another. */
 const searches = [
-  async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&${who}&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
+  async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
   async (r) => (await ask(`https://api.datacite.org/dois?client-id=arxiv.content&page%5Bsize%5D=5&query=${q(`titles.title:"${r.title.replace(/["\\]/g, " ")}"`)}`)).data.map(datacite),
   async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.title)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
-  async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&${who}&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
+  async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
 ];
 
 /** The work a reference describes, or the nearest to it, and what went wrong on the way. */

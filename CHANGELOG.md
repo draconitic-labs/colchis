@@ -1,2 +1,3 @@
-- PDFs are read on Windows when Git's own `pdftotext`, which cannot read what Colchis hands it, is on the PATH.
-- The README installs only from this repository and draconitic.com.
+- `colchis verify`, also an MCP tool: checks the sources of a text, PDF, Word file or web page. For each reference it says whether the work exists, is the one the text describes, was retracted, and holds the words quoted from it.
+- Word files (`.docx`) can be read.
+- Data services get one request at a time, across every Colchis on the machine. After a refusal Colchis waits, and twice as long after the next one, up to six hours. If a service blocks your address, the message says so and for how long Colchis stays away. Common Crawl gets a full day, as it asks. Before this, a run of slow answers could have several requests open at once.

@@ -366,7 +366,16 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, form: Form) -> Result<String,
             }
             let body = serde_json::to_string_pretty(&r.records).unwrap_or_default();
             let cut: String = body.chars().take(60_000).collect();
-            Ok(format!("{} records from {} ({}), fetched {}\nrequest: {}\n{}", r.records.len(), p.title, r.licence, library::day(r.fetched / 86_400), r.request, fence.wrap(&name, &cut)))
+            Ok(format!(
+                "{} record{} from {} ({}), fetched {}\nrequest: {}\n{}",
+                r.records.len(),
+                if r.records.len() == 1 { "" } else { "s" },
+                p.title,
+                r.licence,
+                library::day(r.fetched / 86_400),
+                r.request,
+                fence.wrap(&name, &cut)
+            ))
         }
         t => Err(format!("unknown tool '{t}'")),
     }
