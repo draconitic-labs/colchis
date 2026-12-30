@@ -88,7 +88,8 @@ pub fn fold(s: &str) -> String {
             ('æ', _) => out.push_str("ae"),
             ('œ', _) => out.push_str("oe"),
             ('’' | '‘' | 'ʼ', _) => out.push('\''),
-            ('\u{300}'..='\u{36f}' | '\u{ad}', _) => {}
+            // PDFs made with TeX often set the mark as a sign of its own: "Rad´o".
+            ('\u{300}'..='\u{36f}' | '\u{ad}' | '´' | '¨' | '`' | '¸' | 'ˆ' | 'ˇ' | '˘' | '˙' | '˚' | '˜' | '˝', _) => {}
             _ => out.push(c),
         }
     }
@@ -171,8 +172,11 @@ fn entry(label: &str, raw: &str) -> Ref {
         let broken = word.contains("://") || word.to_lowercase().contains("doi") || word.starts_with("10.");
         if said.ends_with('-') && l.starts_with(|c: char| c.is_lowercase()) && !broken {
             said.pop();
-        } else if !(broken && said.ends_with(['/', '-', '_', '.']) && l.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())) && !said.is_empty() {
-            said.push(' ');
+        } else {
+            let cut = broken && said.ends_with(['/', '-', '_', '.']) && l.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit());
+            if !cut && !said.is_empty() {
+                said.push(' ');
+            }
         }
         said += l;
     }
@@ -395,6 +399,11 @@ fn author_named(said: &str, w: &Work) -> bool {
     })
 }
 
+/// Whether an identifier led to a work other than the one the text describes.
+pub fn other(r: &Ref, w: &Work) -> bool {
+    r.full && title_match(&r.said, &w.title) < 0.45
+}
+
 /// Compare what a text says about a work with the work itself.
 pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     if let Some((kind, date, doi)) = w.notices.iter().find(|n| matches!(n.0.as_str(), "retraction" | "withdrawal" | "removal")) {
@@ -412,7 +421,7 @@ pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     }
     let t = title_match(&r.said, &w.title);
     let by = author_named(&r.said, w);
-    if t < 0.45 {
+    if other(r, w) {
         return (State::Differs, format!("The identifier belongs to another work{}.", if by { " by one of these authors" } else { "" }));
     }
     let mut state = State::Found;
@@ -517,6 +526,6 @@ mod tests {
         let gone = Work { notices: vec![("retraction".into(), "2010-02-06".into(), "10.1/x".into())], ..real.clone() };
         assert_eq!(judge(&r("10.1038/s41586-021-03819-2"), &gone).0, State::Retracted);
         assert!(pick(&r("Jumper J, et al. (2021). Highly accurate protein structure prediction with AlphaFold."), &[work("Protein design", &["X Y"], 2020), real]).is_some());
-        assert_eq!(fold("Šidák Łukasz"), "sidak lukasz");
+        assert_eq!(fold("Šidák Łukasz, Rad´o, G¨odel"), "sidak lukasz, rado, godel");
     }
 }

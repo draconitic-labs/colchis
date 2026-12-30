@@ -105,7 +105,8 @@ impl App {
         let title = cite::title_in(&r.said);
         let mut near = None;
         let mut trouble = None;
-        for (op, q) in [("crossref.match", &q), ("openalex.works", &title), ("arxiv.title", &title), ("openlibrary.books", &title)] {
+        // OpenAlex comes last because it allows an address about a hundred searches a day.
+        for (op, q) in [("crossref.match", &q), ("arxiv.title", &title), ("openlibrary.books", &title), ("openalex.works", &title)] {
             if q.split_whitespace().count() < 2 {
                 continue;
             }
@@ -164,6 +165,14 @@ impl App {
             match self.by_id(id, end) {
                 Ok(w) => {
                     settle(&mut c, &w, cite::judge(r, &w), "");
+                    // A wrong number under a real work: say which one was meant.
+                    if cite::other(r, &w)
+                        && let Ok(Some(meant)) = self.by_words(r, end)
+                        && let (s, why) = cite::judge(r, &meant)
+                        && s != State::Differs
+                    {
+                        settle(&mut c, &meant, (s.min(State::Differs), why), &format!("Its identifier belongs to another work, \"{}\".", w.title));
+                    }
                     if let (false, Id::Arxiv(a)) = (r.quotes.is_empty(), id) {
                         let o = ReadOpts { deadline: end, ..ReadOpts::new(40) };
                         if let Ok(p) = self.read(&format!("https://arxiv.org/pdf/{a}"), &o) {

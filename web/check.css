@@ -1,6 +1,6 @@
-.cr { max-width: var(--container); margin: 0 auto; padding: var(--space-xl) var(--gutter) var(--space-3xl); }
+.cr-top { padding-block: var(--space-xl) var(--space-lg); }
 .cr-top h1 { font-size: var(--text-section); letter-spacing: var(--tracking-display); font-weight: var(--display-weight); margin: 0 0 var(--space-xs); }
-.cr-top p { color: var(--color-ink-2); margin: 0 0 var(--space-lg); max-width: 62ch; }
+.cr-top p { color: var(--color-ink-2); margin: 0; max-width: 62ch; font-size: var(--text-lead); }
 .cr-desk { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); align-items: start; }
 .cr-in { position: sticky; top: calc(var(--nav-height) + var(--space-md)); display: flex; flex-direction: column; gap: var(--space-sm); }
 .cr-in > label { font-size: var(--text-sm); color: var(--color-muted); }
@@ -32,7 +32,6 @@
 .cr-more p { color: var(--color-ink-2); margin: 0 0 var(--space-sm); }
 .cr-more pre { background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-input); padding: var(--space-sm) var(--space-md); margin: 0 0 var(--space-sm); overflow-x: auto; font: 400 var(--text-sm)/1.6 var(--font-mono); }
 @media (max-width: 900px) {
-  .cr { padding: var(--space-lg) var(--space-md) var(--space-2xl); }
   .cr-desk { grid-template-columns: minmax(0, 1fr); }
   .cr-in { position: static; }
   .cr textarea { height: 15rem; font-size: 1rem; }

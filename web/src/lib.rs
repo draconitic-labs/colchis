@@ -81,7 +81,7 @@ pub unsafe extern "C" fn settle(i: usize, known: bool, at: *mut u8, len: usize) 
         let r = all.get(i)?;
         let w = if known { works.first() } else { cite::pick(r, &works) }?;
         let (state, why) = cite::judge(r, w);
-        Some(json!({"state": state.word(), "sure": state != State::Differs, "why": why, "title": w.title, "by": cite::names(&w.authors), "year": w.year, "link": w.link}))
+        Some(json!({"state": state.word(), "sure": state != State::Differs, "other": known && cite::other(r, w), "why": why, "title": w.title, "by": cite::names(&w.authors), "year": w.year, "link": w.link}))
     });
     output(answer.unwrap_or_default().to_string())
 }

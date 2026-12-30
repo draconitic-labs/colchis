@@ -71,31 +71,42 @@ async function named([kind, id]) {
 const searches = [
   async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&${who}&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
   async (r) => (await ask(`https://api.datacite.org/dois?client-id=arxiv.content&page%5Bsize%5D=5&query=${q(`titles.title:"${r.title.replace(/["\\]/g, " ")}"`)}`)).data.map(datacite),
-  async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.title)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], year: b.first_publish_year, link: `https://openlibrary.org${b.key}` })),
+  async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.title)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
   async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&${who}&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
 ];
 
-async function check(w, r, i) {
-  const settle = (works, known) => JSON.parse(answer(w, w.settle(i, known, ...give(w, bytes(JSON.stringify(works))))));
-  let wrong = "", page = "";
-  for (const id of r.ids.slice(0, 3)) {
-    if (id[0] === "url") { page ||= id[1]; continue; }
-    const found = await named(id);
-    if (found) return settle([found], true);
-    wrong = { doi: `The DOI ${id[1]} does not exist.`, arxiv: `There is no arXiv paper ${id[1]}.`, pmid: `There is no PubMed record ${id[1]}.` }[id[0]];
-  }
-  if (!r.full) return wrong ? { state: "not found", why: wrong } : { state: "not checked", why: "A web page. Open it to see for yourself.", link: page };
+/** The work a reference describes, or the nearest to it, and what went wrong on the way. */
+async function search(r, settle) {
   let near, trouble;
   if (r.title.split(/\s+/).length > 1) for (const s of searches) {
     try {
       const hit = settle(await s(r), false);
-      if (hit?.sure) { near = hit; break; }
+      if (hit?.sure) return [hit];
       near ??= hit;
     } catch (e) {
       if (!(e instanceof Unsure)) throw e;
       trouble = e;
     }
   }
+  return [near, trouble];
+}
+async function check(w, r, i) {
+  const settle = (works, known) => JSON.parse(answer(w, w.settle(i, known, ...give(w, bytes(JSON.stringify(works))))));
+  let wrong = "", page = "";
+  for (const id of r.ids.slice(0, 3)) {
+    if (id[0] === "url") { page ||= id[1]; continue; }
+    const found = await named(id);
+    if (found) {
+      const it = settle([found], true);
+      if (!it.other) return it;
+      // A wrong number under a real work: say which one was meant.
+      const [meant] = await search(r, settle);
+      return meant?.sure ? { ...meant, state: meant.state === "retracted" ? "retracted" : "differs", why: `Its identifier belongs to another work, “${it.title}”. ${meant.why}`.trim() } : it;
+    }
+    wrong = { doi: `The DOI ${id[1]} does not exist.`, arxiv: `There is no arXiv paper ${id[1]}.`, pmid: `There is no PubMed record ${id[1]}.` }[id[0]];
+  }
+  if (!r.full) return wrong ? { state: "not found", why: wrong } : { state: "not checked", why: "A web page. Open it to see for yourself.", link: page };
+  const [near, trouble] = await search(r, settle);
   if (near) return wrong ? { ...near, state: near.state === "retracted" ? "retracted" : "differs", why: `${wrong} ${near.why}`.trim() } : near;
   if (trouble && !wrong) throw trouble;
   return page ? { state: "not checked", why: "Not in the indexes, but it names a page. Open it to see for yourself.", link: page } : { state: "not found", why: `${wrong} No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.`.trim() };
@@ -105,7 +116,7 @@ const $ = (id) => document.getElementById(id);
 const text = $("text"), go = $("go"), out = $("out"), sum = $("sum"), copy = $("copy");
 const order = ["retracted", "not found", "differs", "not checked", "found"];
 const plural = (n, s) => (s === "differs" && n > 1 ? "differ" : s);
-let shown = [];
+let shown = [], links = 0;
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const line = (r) => r.label || String(r.n);
 function card(r) {
@@ -113,14 +124,14 @@ function card(r) {
   if (r.why) li.append(el("p", "why", r.why));
   if (r.title) {
     const a = el("a", "", r.title); a.href = r.link;
-    li.append(el("p", "is", r.state === "found" ? "" : "Closest: ", a, ` ${[r.by, r.year].filter(Boolean).join(", ")}`));
+    li.append(el("p", "is", r.state === "differs" ? "Closest: " : "", a, ` ${[r.by, r.year].filter(Boolean).join(", ")}`));
   } else if (r.link) { const a = el("a", "", r.link); a.href = r.link; li.append(el("p", "is", a)); }
   return li;
 }
 function show(all, done) {
   shown = all.filter((r) => r.state).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.n - b.n);
   const n = (s) => shown.filter((r) => r.state === s).length;
-  sum.textContent = done ? `${all.length} reference${all.length === 1 ? "" : "s"}: ${order.filter(n).map((s) => `${n(s)} ${plural(n(s), s)}`).join(", ")}` : `${shown.length} of ${all.length}`;
+  sum.textContent = done ? `${all.length} reference${all.length === 1 ? "" : "s"}: ${order.filter(n).map((s) => `${n(s)} ${plural(n(s), s)}`).join(", ")}${links ? `. ${links} web link${links === 1 ? "" : "s"} not opened` : ""}` : `${shown.length} of ${all.length}`;
   out.replaceChildren(...shown.map(card));
   copy.hidden = !done || !shown.length;
 }
@@ -132,7 +143,10 @@ async function run() {
     const w = await wasm;
     const refs = JSON.parse(answer(w, w.references(...give(w, bytes(text.value)))));
     if (!refs.length) { sum.textContent = "No references found. Paste the list, or a text with DOIs or arXiv numbers in it."; return; }
-    const all = refs.map((r, i) => ({ ...r, i, n: i + 1, title: "", want: r.title }));
+    // A page can't open other sites, so links to web pages are only counted.
+    const all = refs.map((r, i) => ({ ...r, i, n: i + 1, title: "" })).filter((r) => r.full || r.ids.some(([k]) => k !== "url"));
+    links = refs.length - all.length;
+    if (!all.length) { sum.textContent = `Only ${links === 1 ? "a link" : "links"} to web pages here. The program below opens those too.`; return; }
     let next = 0;
     const work = async () => {
       for (let r; mine === turn && (r = all[next++]); mine === turn && show(all, false)) {
