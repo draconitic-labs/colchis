@@ -212,7 +212,7 @@ impl App {
                     c.rank = if wrong.is_empty() { none.0 } else { State::Missing };
                     c.why = format!("{wrong} {}", none.1).trim().to_string();
                 }
-                Err(e) if wrong.is_empty() => c.why = e.to_string(),
+                Err(e) if wrong.is_empty() => c.why = format!("The other indexes don't have it, and {e}"),
                 Err(_) => {}
             }
         }

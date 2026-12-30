@@ -419,7 +419,7 @@ fn title_words(said: &str) -> String {
     let plain = |p: &str| p.split_whitespace().filter(|w| w.len() > 1 && w.starts_with(|c: char| c.is_lowercase())).count() * 2 + p.split_whitespace().count();
     let publisher = |p: &str| {
         let p = p.split(" (").next().unwrap_or("");
-        YEAR.is_match(p) || ["Press", "University", "Springer", "Wiley"].iter().any(|w| p.contains(w))
+        YEAR.is_match(p) || ["Press", "University", "Springer", "Wiley", "Association for", "Society", "IEEE"].iter().any(|w| p.contains(w))
     };
     parts().max_by_key(|p| (!publisher(p), plain(p))).unwrap_or("").to_string()
 }
@@ -512,9 +512,9 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
         let short = text::terms(&w.title).len() < 3;
         let by = author_named(&r.said, w);
         let year = w.year.is_some_and(|y| r.said.contains(&y.to_string()));
-        // The words of a title also turn up scattered over an entry by chance. Without one of its
-        // authors, the title must stand there as written, and be longer than a word or two.
-        let written = squash(&level(&r.said)[1]).contains(&squash(&level(w.title.split(':').next().unwrap_or(""))[1]));
+        // The words of a title also turn up scattered over an entry by chance, and so does a publisher's
+        // name. Without one of its authors, the title must stand where the entry has its own.
+        let written = squash(&level(&title_in(&r.said))[1]).contains(&squash(&level(w.title.split(':').next().unwrap_or(""))[1]));
         if t < 0.75 || (!by && (short || !written)) { 0.0 } else { t + if by { 1.0 } else { 0.0 } + if year { 0.3 } else { 0.0 } }
     };
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
@@ -619,6 +619,16 @@ mod tests {
             title_in("Gibson-Graham, J. K. (1996), The End of Capitalism (As We Knew It): A Feminist Critique. Oxford: Blackwell."),
             "The End of Capitalism (As We Knew It): A Feminist Critique"
         );
+    }
+    #[test]
+    fn a_publisher_is_no_title() {
+        let r = entry(
+            "17",
+            "T. Haigh. David K. Hsiao Interview: June 12-13, 2009; Mountain View, California. In ACM Oral History Interviews, New York, NY, USA, 2012. Association for Computing Machinery.",
+        );
+        assert!(pick(&r, &[work("Association for Computing Machinery", &["Longe Olumide Babatope"], 2016)]).is_none());
+        let r = entry("4", "Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR.");
+        assert!(pick(&r, &[work("Deep Residual Learning for Image Recognition", &["He"], 2016)]).is_some());
     }
     #[test]
     fn what_no_index_could_have() {
