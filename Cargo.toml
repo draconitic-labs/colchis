@@ -1,14 +1,14 @@
 [package]
 name = "colchis"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.91"
-description = "A free, local web search, reader and data-source library for AI agents. One binary: MCP server and command line."
+description = "Reads web pages and PDFs as Markdown, searches inside sites you name, and fetches typed records from 44 public data sources. Command line and MCP server."
 license = "MIT"
 keywords = ["search", "mcp", "agents", "crawler", "markdown"]
 categories = ["command-line-utilities", "web-programming"]
 repository = "https://github.com/draconitic-labs/colchis"
-exclude = ["bench/runs", "build.sh"]
+include = ["/src", "/connectors", "/tests", "/build.rs", "/README.md", "/LICENSE", "/DATA_SOURCES.md"]
 
 [dependencies]
 ureq = { version = "3.6", default-features = false, features = ["rustls", "gzip"] }
@@ -22,6 +22,7 @@ url = "2"
 regex = "1"
 encoding_rs = "0.8"
 flate2 = "1"
+pdf-extract = "0.12"
 
 [lints.clippy]
 too_many_arguments = "allow"

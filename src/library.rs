@@ -103,6 +103,18 @@ pub struct Op {
     pub expect: String,
 }
 
+impl Op {
+    /// The parameter an operation is about: the only required one, or else the only one.
+    pub fn main_param(&self) -> Option<&str> {
+        let need: Vec<&String> = self.params.iter().filter(|(_, p)| p.default.is_none()).map(|(k, _)| k).collect();
+        match (need.as_slice(), self.params.len()) {
+            ([one], _) => Some(one),
+            ([], 1) => self.params.keys().next().map(String::as_str),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Param {
@@ -210,6 +222,12 @@ impl Library {
     }
     pub fn provider(&self, id: &str) -> Option<&Provider> {
         self.providers.iter().find(|p| p.id == id)
+    }
+    /// Look up "provider.operation".
+    pub fn op(&self, name: &str) -> Option<(&Provider, &Op)> {
+        let (p, o) = name.split_once('.')?;
+        let p = self.provider(p)?;
+        Some((p, p.op.iter().find(|x| x.id == o)?))
     }
     /// Can this provider be used as things stand?
     pub fn ready(&self, p: &Provider) -> bool {

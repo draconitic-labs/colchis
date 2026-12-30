@@ -1,6 +1,8 @@
-//! Programs Colchis may start: pdftotext for PDFs, and Chromium for pages built by JavaScript.
-//! pdftotext runs with memory and time limits and, where bubblewrap is installed, without network
-//! or access to your files. Chromium runs in its own sandbox behind a filtering proxy.
+//! Programs Colchis may start: a reader for PDFs, and Chromium for pages built by JavaScript.
+//! The PDF reader is pdftotext where it is installed and a second Colchis process where it is
+//! not. Either way it runs with memory and time limits and, where bubblewrap is installed,
+//! without network or access to your files. Chromium runs in its own sandbox behind a filtering
+//! proxy.
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
@@ -10,7 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub fn which(name: &str) -> Option<PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
+    let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(&name)).find(|p| p.is_file())
 }
 
 fn wait(mut child: Child, limit: Duration) -> bool {
@@ -45,10 +48,26 @@ fn run(mut cmd: Command, input: Vec<u8>, limit: Duration, max: u64) -> Option<Ve
     (ok || !out.is_empty()).then_some(out)
 }
 
+/// The process behind `colchis __pdf`: a PDF on standard input, its text on standard output with
+/// a form feed after each page. A damaged file can only bring down this process.
+pub fn pdf_child() -> std::process::ExitCode {
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut bytes = vec![];
+    let read = std::io::stdin().lock().read_to_end(&mut bytes).is_ok();
+    let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(&bytes)).ok().and_then(Result::ok);
+    match pages.filter(|_| read) {
+        Some(p) if std::io::stdout().lock().write_all(p.join("\u{c}").as_bytes()).is_ok() => std::process::ExitCode::SUCCESS,
+        _ => std::process::ExitCode::FAILURE,
+    }
+}
+
 /// Text of a PDF with one heading per page.
 pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
-    let tool = which("pdftotext").ok_or("This is a PDF, and pdftotext (package poppler-utils) is not installed.")?;
-    let args = ["-q", "-enc", "UTF-8", "-", "-"];
+    let (tool, args) = match which("pdftotext") {
+        Some(t) => (t, vec!["-q", "-enc", "UTF-8", "-", "-"]),
+        None => (std::env::current_exe().map_err(|e| e.to_string())?, vec!["__pdf"]),
+    };
+    let own = args.len() == 1;
     let plain = || {
         let mut c = match which("prlimit") {
             Some(p) => {
@@ -58,7 +77,7 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
             }
             None => Command::new(&tool),
         };
-        c.args(args);
+        c.args(&args);
         c
     };
     // The sandbox is tried on nothing first. If it works here, the PDF is only ever read inside
@@ -84,20 +103,23 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
             "--unshare-all",
             "--die-with-parent",
             "--clearenv",
-            "--",
         ]);
+        if own {
+            c.arg("--ro-bind").arg(&tool).arg(&tool);
+        }
+        c.arg("--");
         c.arg(inner.get_program()).args(inner.get_args());
         Some(c)
     };
     let mut probe = Command::new(&tool);
-    probe.arg("-v");
+    probe.arg(if own { "--version" } else { "-v" });
     let works = boxed(&probe).and_then(|mut c| c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().ok()).is_some_and(|s| s.success());
     let job = if works { boxed(&plain()).unwrap_or_else(plain) } else { plain() };
     let out = run(job, bytes, limit, 40_000_000).filter(|o| !o.is_empty()).ok_or("The PDF could not be read; it may be damaged or encrypted.")?;
     let text = String::from_utf8_lossy(&out);
     let mut md = String::new();
     for (i, page) in text.split('\u{c}').enumerate() {
-        let page = page.trim();
+        let page = even(page);
         if !page.is_empty() {
             md += &format!("## Page {}\n\n{page}\n\n", i + 1);
         }
@@ -108,8 +130,39 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
     Ok(md.chars().filter(|c| !crate::html::invisible(*c)).collect())
 }
 
+/// One page without trailing blanks. Where an empty line follows almost every line, as in text set
+/// with wide spacing, those empty lines say nothing and are dropped.
+fn even(page: &str) -> String {
+    let lines: Vec<&str> = page.trim().lines().map(str::trim_end).collect();
+    let pairs = lines.windows(2).filter(|w| !w[0].is_empty()).count();
+    let spaced = lines.windows(2).filter(|w| !w[0].is_empty() && w[1].is_empty()).count();
+    let wide = pairs > 6 && spaced * 10 > pairs * 8;
+    let mut out: Vec<&str> = vec![];
+    let mut empty = 0;
+    for l in lines {
+        if l.is_empty() {
+            empty += 1;
+            continue;
+        }
+        if empty > usize::from(wide) {
+            out.push("");
+        }
+        empty = 0;
+        out.push(l);
+    }
+    out.join("\n")
+}
+
 pub fn chromium() -> Option<PathBuf> {
-    ["chromium-browser", "chromium", "google-chrome", "google-chrome-stable"].iter().find_map(|n| which(n))
+    // On macOS and Windows a browser is installed as an application, not on the PATH.
+    let app = |root: Option<std::ffi::OsString>, list: &[&str]| root.and_then(|r| list.iter().map(|p| PathBuf::from(&r).join(p)).find(|p| p.is_file()));
+    let mac = ["Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "Applications/Chromium.app/Contents/MacOS/Chromium", "Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"];
+    let win = ["Google\\Chrome\\Application\\chrome.exe", "Microsoft\\Edge\\Application\\msedge.exe"];
+    ["chromium-browser", "chromium", "google-chrome", "google-chrome-stable"]
+        .iter()
+        .find_map(|n| which(n))
+        .or_else(|| cfg!(target_os = "macos").then(|| app(Some("/".into()), &mac).or_else(|| app(std::env::var_os("HOME"), &mac))).flatten())
+        .or_else(|| cfg!(windows).then(|| ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"].iter().find_map(|v| app(std::env::var_os(v), &win))).flatten())
 }
 
 /// A proxy on this machine that lives for one page. The browser can only reach the network
@@ -258,6 +311,12 @@ mod tests {
         }
         secret.set_nonblocking(true).unwrap();
         assert!(secret.accept().is_err(), "something reached the private listener");
+    }
+    #[test]
+    fn wide_line_spacing_is_undone() {
+        let wide = (0..10).map(|i| format!("line {i} ")).collect::<Vec<_>>().join("\n\n") + "\n\n\nnext";
+        assert!(even(&wide).starts_with("line 0\nline 1\n") && even(&wide).ends_with("line 9\n\nnext"));
+        assert_eq!(even("\na\nb\n\n\nc\n"), "a\nb\n\nc");
     }
     #[test]
     fn a_broken_pdf_is_an_error() {

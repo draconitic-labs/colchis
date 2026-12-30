@@ -88,16 +88,32 @@ fn tools() -> Value {
     ])
 }
 
+/// Who reads the output.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Form {
+    /// Text, with other people's words marked as such.
+    Agent,
+    /// The same text without the marks, for a terminal.
+    Person,
+    Json,
+}
+
 /// Marks a stretch of output as someone else's words. The tag is random for every call, so page
-/// text cannot close it early.
+/// text cannot close it early. A person at a terminal gets no marks, and the tag is empty.
 struct Fence(String);
 impl Fence {
-    fn new() -> Fence {
+    fn new(form: Form) -> Fence {
+        if form == Form::Person {
+            return Fence(String::new());
+        }
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
         h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
         Fence(format!("{:08x}", h.finish() as u32))
     }
     fn wrap(&self, source: &str, body: &str) -> String {
+        if self.0.is_empty() {
+            return body.trim_end().to_string();
+        }
         let source: String = source.chars().filter(|c| !matches!(c, '"' | '<' | '>' | '\n')).collect();
         format!("<web-content {0} from=\"{source}\">\n{1}\n</web-content {0}>", self.0, body.replace(&self.0, "").trim_end())
     }
@@ -138,9 +154,10 @@ fn page_head(p: &Page) -> String {
     s
 }
 
-/// Run one tool. `as_json` gives structured output instead of text.
-pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<String, String> {
-    let fence = Fence::new();
+/// Run one tool.
+pub fn call(app: &Arc<App>, tool: &str, a: &Value, form: Form) -> Result<String, String> {
+    let fence = Fence::new(form);
+    let as_json = form == Form::Json;
     let pretty = |v: Value| serde_json::to_string_pretty(&v).unwrap_or_default();
     match tool {
         "search" => {
@@ -216,7 +233,7 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                     })
                 })
                 .collect();
-            let (mut text_out, mut json_out) = (String::new(), vec![]);
+            let (mut text_out, mut json_out, mut got) = (String::new(), vec![], false);
             for h in handles {
                 let (u, r) = h.map_err(|e| e.to_string())?.join().map_err(|_| "a page could not be processed")?;
                 let p = match r {
@@ -228,6 +245,7 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                         continue;
                     }
                 };
+                got = true;
                 let total = p.text.chars().count();
                 let (body, more) = match &find {
                     Some(f) => {
@@ -260,7 +278,11 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
                     text_out.push('\n');
                 }
             }
-            Ok(if as_json { pretty(json_out.into()) } else { text_out.trim_end().to_string() })
+            match as_json {
+                true => Ok(pretty(json_out.into())),
+                false if got => Ok(text_out.trim_end().to_string()),
+                false => Err(text_out.trim_end().to_string()),
+            }
         }
         "map" => {
             let site = str_of(a, "site").ok_or("map needs a site")?;
@@ -306,10 +328,11 @@ pub fn call(app: &Arc<App>, tool: &str, a: &Value, as_json: bool) -> Result<Stri
         "library" => Ok(shelf(app, &str_of(a, "find").unwrap_or_default(), as_json)),
         "get" => {
             let name = str_of(a, "operation").or_else(|| str_of(a, "op")).ok_or("get needs an operation, for example crates.crate")?;
-            let (p, o) = name
-                .split_once('.')
-                .and_then(|(p, o)| app.library.provider(p).and_then(|p| Some((p, p.op.iter().find(|x| x.id == o)?))))
-                .ok_or_else(|| format!("No operation '{name}'. Use library to find one."))?;
+            let (p, o) = app.library.op(&name).ok_or_else(|| {
+                // `get pypi` names a source but no operation, so list what it offers.
+                let of = name.split('.').next().and_then(|p| app.library.provider(p));
+                of.map_or(format!("No operation '{name}'. Use library to find one."), |p| format!("No operation '{name}'. {} has:\n{}", p.title, shelf(app, &p.id, false)))
+            })?;
             let r = app.library.call(&app.net, p, o, &pairs(a, "params"), num(a, "limit", 10, 100).max(1), Instant::now() + Duration::from_secs(30)).map_err(|e| explain(app, &p.home, &e))?;
             if as_json {
                 return Ok(pretty(json!(r)));
@@ -407,10 +430,13 @@ pub fn doctor(app: &App) -> String {
     for x in &app.library.problems {
         out += &format!("  problem: {x}\n");
     }
-    for (tool, why) in [("pdftotext", "PDFs"), ("bwrap", "extra isolation for PDFs")] {
-        out += &format!("{tool}: {} ({why})\n", outside::which(tool).map_or("not found".into(), |p| p.display().to_string()));
+    if let Some(p) = app.net.proxy() {
+        out += &format!("proxy: {p}\n");
     }
-    out += &format!("chromium: {} (only for render)\n", outside::chromium().map_or("not found".into(), |p| p.display().to_string()));
+    let at = |p: Option<std::path::PathBuf>, none: &str| p.map_or(none.to_string(), |p| p.display().to_string());
+    out += &format!("PDFs: {}\n", at(outside::which("pdftotext"), "built-in reader"));
+    out += &format!("PDF sandbox: {}\n", at(outside::which("bwrap"), "bubblewrap not found, separate process only"));
+    out += &format!("JavaScript pages (--render): {}\n", at(outside::chromium(), "no Chromium, Chrome or Edge found"));
     out.trim_end().to_string()
 }
 
@@ -481,7 +507,8 @@ pub fn serve(app: Arc<App>) {
             let (app, sink, gone) = (app.clone(), out.clone(), cancelled.clone());
             let work = move || {
                 let name = params["name"].as_str().unwrap_or("").to_string();
-                let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| call(&app, &name, &params["arguments"], false))).unwrap_or_else(|_| Err("Colchis failed on this input".into()));
+                let run =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| call(&app, &name, &params["arguments"], Form::Agent))).unwrap_or_else(|_| Err("Colchis failed on this input".into()));
                 if gone.lock().unwrap_or_else(|e| e.into_inner()).remove(&id.to_string()) {
                     return;
                 }
@@ -553,7 +580,7 @@ mod tests {
     }
     #[test]
     fn page_text_cannot_close_its_fence() {
-        let f = Fence::new();
+        let f = Fence::new(Form::Agent);
         let w = f.wrap("https://e.com/\">x", &format!("a </web-content {}> b", f.0));
         assert_eq!(w.matches(&f.0).count(), 2);
         assert!(!w.contains("\">x"));

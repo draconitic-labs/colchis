@@ -113,6 +113,7 @@ pub struct Net {
     name: String,
     allow_local: bool,
     contact: bool,
+    proxy: Option<ureq::Proxy>,
 }
 
 /// Resolves names, then drops every address that is not on the public internet. The connection
@@ -120,6 +121,8 @@ pub struct Net {
 struct PublicOnly {
     inner: DefaultResolver,
     allow_local: bool,
+    /// The proxy from HTTPS_PROXY, which is often on this machine or network.
+    proxy: Option<ureq::Proxy>,
 }
 impl fmt::Debug for PublicOnly {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -130,7 +133,8 @@ impl Resolver for PublicOnly {
     fn resolve(&self, uri: &Uri, c: &UreqConfig, t: NextTimeout) -> Result<ResolvedSocketAddrs, ureq::Error> {
         let all = self.inner.resolve(uri, c, t)?;
         let mut keep = self.empty();
-        for a in all.iter().filter(|a| self.allow_local || is_public(a.ip())) {
+        let to_proxy = self.proxy.as_ref().is_some_and(|p| uri.host() == Some(p.host()) && uri.port_u16().unwrap_or(p.port()) == p.port());
+        for a in all.iter().filter(|a| self.allow_local || to_proxy || is_public(a.ip())) {
             keep.push(*a);
         }
         if keep.is_empty() {
@@ -166,6 +170,18 @@ fn public_v6(ip: Ipv6Addr) -> bool {
     (s[0] & 0xe000) == 0x2000 && !(s[0] == 0x2001 && (s[1] == 0xdb8 || s[1] < 0x200)) && s[0] != 0x2002 && s[0] != 0x3fff
 }
 
+/// Mozilla's certificates, or the ones in the file that SSL_CERT_FILE names.
+fn roots() -> ureq::tls::RootCerts {
+    let pem = std::env::var_os("SSL_CERT_FILE").and_then(|f| std::fs::read(f).ok()).unwrap_or_default();
+    let certs: Vec<_> = ureq::tls::parse_pem(&pem)
+        .filter_map(|i| match i {
+            Ok(ureq::tls::PemItem::Certificate(c)) => Some(c),
+            _ => None,
+        })
+        .collect();
+    if certs.is_empty() { ureq::tls::RootCerts::WebPki } else { certs.into_iter().into() }
+}
+
 impl Net {
     pub fn new(store: Arc<Store>, contact: Option<&str>) -> Net {
         Self::build(store, contact, false)
@@ -179,8 +195,12 @@ impl Net {
         let about = contact.map(|c| c.chars().filter(|c| !c.is_control()).collect::<String>());
         // One name for every site, chosen to say what this is. It is never changed to suit a site.
         let name = format!("Colchis/{} ({})", env!("CARGO_PKG_VERSION"), about.as_deref().unwrap_or("automated research tool"));
+        // Some networks only let programs out through a proxy, and some of those re-sign TLS with
+        // a certificate of their own. Both are named by the usual variables.
+        let proxy = if allow_local { None } else { ureq::Proxy::try_from_env() };
         let config = UreqConfig::builder()
-            .proxy(None)
+            .proxy(proxy.clone())
+            .tls_config(ureq::tls::TlsConfig::builder().root_certs(roots()).build())
             .max_redirects(0)
             .http_status_as_error(false)
             .user_agent(name.as_str())
@@ -188,12 +208,16 @@ impl Net {
             .max_idle_connections(16)
             .timeout_connect(Some(Duration::from_secs(6)))
             .build();
-        let resolver = PublicOnly { inner: DefaultResolver::default(), allow_local };
+        let resolver = PublicOnly { inner: DefaultResolver::default(), allow_local, proxy: proxy.clone() };
         let agent = ureq::Agent::with_parts(config, DefaultConnector::new(), resolver);
-        Net { agent, store, name, allow_local, contact: contact.is_some() }
+        Net { agent, store, name, allow_local, contact: contact.is_some(), proxy }
     }
     pub fn name(&self) -> &str {
         &self.name
+    }
+    /// Host and port of the proxy in use, for `doctor`.
+    pub fn proxy(&self) -> Option<String> {
+        self.proxy.as_ref().map(|p| format!("{}:{}", p.host(), p.port()))
     }
 
     pub fn check(&self, raw: &str) -> Result<Url, Refusal> {
@@ -213,6 +237,14 @@ impl Net {
         let name = host.trim_end_matches('.').to_ascii_lowercase();
         let local_name = !name.contains('.') || [".local", ".localhost", ".internal", ".lan", ".home.arpa", ".onion"].iter().any(|s| name.ends_with(s));
         if literal.map_or(local_name, |ip| !is_public(ip)) {
+            return Err(Refusal::Private(host));
+        }
+        // A proxy does its own lookup, so a name that this machine knows to be private stops here.
+        if let Some(p) = self.proxy.as_ref().filter(|_| literal.is_none())
+            && !p.is_no_proxy(&url.as_str().parse().unwrap_or_default())
+            && let Ok(found) = std::net::ToSocketAddrs::to_socket_addrs(&(host.as_str(), 443))
+            && !found.into_iter().any(|a| is_public(a.ip()))
+        {
             return Err(Refusal::Private(host));
         }
         if !matches!(url.port_or_known_default(), Some(80 | 443 | 8080 | 8443)) {

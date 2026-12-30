@@ -1,8 +1,12 @@
-use colchis::{App, Settings, mcp, read::ReadOpts, search::SearchOpts};
+use colchis::{App, Settings, mcp, mcp::Form, outside, read::ReadOpts, search::SearchOpts};
+use std::io::IsTerminal;
 use std::process::ExitCode;
 
 const HELP: &str = "\
 colchis: web search, page reading and typed data sources for agents
+
+  colchis <address>                          read a page or PDF
+  colchis '<question>'                       search
 
   colchis search <question> [--sites HOST/PATH,...] [--limit N] [--tokens N] [--since DATE] [--class NAME]... [--render]
   colchis read <url>... [--find WORDS] [--tokens N] [--offset N] [--whole] [--fresh] [--render]
@@ -10,15 +14,27 @@ colchis: web search, page reading and typed data sources for agents
   colchis crawl <url> [--limit N] [--depth N] [--wide]
   colchis extract <url> name=css ...         name=css@attr for an attribute, name=css* for a list
   colchis library [words]                    list data providers, or show the ones that match
-  colchis get <provider.operation> [key=value]... [--limit N]
+  colchis get <provider.operation> [value] [key=value]... [--limit N]
   colchis papers|code|law <question>         search one kind of source
   colchis mcp                                serve the same tools over stdio (Model Context Protocol)
   colchis doctor                             check the setup
   colchis cache [clear]
 
 Add --json to any command for structured output.
-Settings: COLCHIS_DATA, COLCHIS_CACHE_MB (512), COLCHIS_CONTACT, COLCHIS_COMMERCIAL, and optional
-provider keys listed by 'colchis library'.";
+Settings: COLCHIS_DATA, COLCHIS_CACHE_MB (512), COLCHIS_CONTACT, COLCHIS_COMMERCIAL, HTTPS_PROXY,
+SSL_CERT_FILE, and optional provider keys listed by 'colchis doctor'.";
+
+const COMMANDS: &[&str] = &["search", "read", "map", "crawl", "extract", "library", "get", "papers", "code", "law", "mcp", "doctor", "cache", "check", "help", "version"];
+
+const MCP_HINT: &str = "\
+colchis mcp is started by an agent, which talks to it over standard input. To add it:
+
+  Claude Code   claude mcp add -s user colchis -- colchis mcp
+  Codex         codex mcp add colchis -- colchis mcp
+  Gemini CLI    gemini mcp add -s user colchis colchis mcp
+  Others        { \"mcpServers\": { \"colchis\": { \"command\": \"colchis\", \"args\": [\"mcp\"] } } }
+
+Waiting for an agent. Press Ctrl-C to stop.";
 
 struct Args {
     words: Vec<String>,
@@ -66,8 +82,20 @@ impl Args {
 }
 
 fn main() -> ExitCode {
-    let mut raw = std::env::args().skip(1);
+    let mut raw: Vec<String> = std::env::args().skip(1).collect();
+    // An address or a question on its own needs no command word.
+    if let Some(w) = raw.first().filter(|w| !w.starts_with('-') && !COMMANDS.contains(&w.as_str())) {
+        if w.contains("://") || (w.contains('.') && !w.contains(char::is_whitespace)) {
+            raw.insert(0, "read".into());
+        } else if w.trim().contains(char::is_whitespace) {
+            raw.insert(0, "search".into());
+        }
+    }
+    let mut raw = raw.into_iter();
     let cmd = raw.next().unwrap_or_default();
+    if cmd == "__pdf" {
+        return outside::pdf_child();
+    }
     let a = match Args::parse(raw) {
         Ok(a) => a,
         Err(e) => return fail(&e),
@@ -85,6 +113,9 @@ fn main() -> ExitCode {
         Err(e) => return fail(&e),
     };
     if cmd == "mcp" {
+        if std::io::stdin().is_terminal() {
+            eprintln!("{MCP_HINT}");
+        }
         mcp::serve(app);
         return ExitCode::SUCCESS;
     }
@@ -151,8 +182,23 @@ fn main() -> ExitCode {
             "library"
         }
         "get" => {
+            let known = app.library.op(&first).map(|(_, o)| o);
+            let mut f = serde_json::Map::new();
+            let mut bare = vec![];
+            for w in rest {
+                match w.split_once('=').filter(|(k, _)| known.is_none_or(|o| o.params.contains_key(*k))) {
+                    Some((k, v)) => _ = f.insert(k.into(), v.into()),
+                    None => bare.push(w.as_str()),
+                }
+            }
+            // `get pypi.package numpy`: a value without a name is the one the operation is about.
+            if let (false, Some(o)) = (bare.is_empty(), known) {
+                match o.main_param() {
+                    Some(k) => _ = f.insert(k.into(), bare.join(" ").into()),
+                    None => return fail(&format!("{first} takes {}; write name=value", o.params.keys().cloned().collect::<Vec<_>>().join(", "))),
+                }
+            }
             set("operation", first.into());
-            let f: serde_json::Map<String, serde_json::Value> = rest.iter().filter_map(|w| w.split_once('=')).map(|(k, v)| (k.into(), v.into())).collect();
             set("params", f.into());
             set("limit", a.num("limit", 10).into());
             "get"
@@ -181,15 +227,34 @@ fn main() -> ExitCode {
             }
             return ExitCode::SUCCESS;
         }
-        c => return fail(&format!("unknown command '{c}'. Try: colchis help")),
+        c => {
+            let near = COMMANDS.iter().find(|k| near(c, k)).map(|k| format!("Did you mean '{k}'? ")).unwrap_or_default();
+            return fail(&format!("unknown command '{c}'. {near}See: colchis help"));
+        }
     };
-    match mcp::call(&app, tool, &args.into(), a.has("json")) {
+    let form = if a.has("json") {
+        Form::Json
+    } else if std::io::stdout().is_terminal() {
+        Form::Person
+    } else {
+        Form::Agent
+    };
+    match mcp::call(&app, tool, &args.into(), form) {
         Ok(t) => {
             say(&t);
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e),
     }
+}
+
+/// One slip away: a letter missing, added, changed or swapped.
+fn near(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let (ra, rb) = (&a[same..], &b[same..]);
+    let skip = |r: &[char], n: usize| r.get(n..).unwrap_or_default().to_vec();
+    skip(ra, 1) == rb || ra == skip(rb, 1) || skip(ra, 1) == skip(rb, 1) || (ra.len() > 1 && rb.len() > 1 && ra[0] == rb[1] && ra[1] == rb[0] && ra[2..] == rb[2..])
 }
 
 fn fail(e: &str) -> ExitCode {
@@ -202,5 +267,17 @@ fn say(text: &str) {
     use std::io::Write;
     if writeln!(std::io::stdout().lock(), "{text}").is_err() {
         std::process::exit(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::near;
+    #[test]
+    fn slips() {
+        for w in ["serch", "saerch", "seaarch", "searhc", "seorch"] {
+            assert!(near(w, "search"), "{w}");
+        }
+        assert!(!near("fetch", "search"));
     }
 }
