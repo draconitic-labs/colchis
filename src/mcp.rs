@@ -434,7 +434,17 @@ fn shelf(app: &App, find: &str, as_json: bool) -> String {
         for o in ops.into_iter().take(6) {
             out += &format!("  {}.{}: {}\n", p.id, o.id, o.about);
             for (n, d) in &o.params {
-                out += &format!("    {n}: {}{}\n", d.about, d.default.as_ref().map(|v| format!(" Default {}.", if v.is_empty() { "empty" } else { v })).unwrap_or_else(|| " Required.".into()));
+                out += &format!(
+                    "    {n}: {}{}\n",
+                    d.about,
+                    match d.default.as_deref() {
+                        None => " Required.".into(),
+                        Some("") => " May be left out.".into(),
+                        // A value worked out at the time, which the description already explains.
+                        Some(v) if v.contains('{') => String::new(),
+                        Some(v) => format!(" Default {v}."),
+                    }
+                );
             }
         }
     }

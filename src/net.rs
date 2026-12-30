@@ -75,7 +75,7 @@ impl fmt::Display for Refusal {
             Refusal::Robots(h) => write!(f, "{h} asks automated readers to stay out of this path in its robots.txt."),
             Refusal::Blocked(c, h) => write!(f, "{h} refused an automated reader (HTTP {c} or a bot check)."),
             Refusal::Login(c, h) => write!(f, "{h} wants a signed-in user (HTTP {c})."),
-            Refusal::Limited(h, s) => write!(f, "{h} is rate limited; try again in {}.", span(*s)),
+            Refusal::Limited(h, s) => write!(f, "{h} is busy or has reached its limit; try again in {}.", span(*s)),
             Refusal::Shut(h, s) => write!(f, "{h} is refusing this internet address. Colchis leaves it alone for {}; asking sooner can make a block longer.", span(*s)),
             Refusal::Missing(c, u) => write!(f, "Nothing at {u} (HTTP {c})."),
             Refusal::Server(c, h) => write!(f, "{h} failed with HTTP {c}."),
@@ -99,14 +99,16 @@ pub struct Req<'a> {
     pub rest: i64,
     pub max_bytes: u64,
     pub deadline: Instant,
+    /// The longest to wait for one answer, whatever the deadline.
+    pub patience: Duration,
 }
 
 impl<'a> Req<'a> {
     pub fn page(url: &'a str, deadline: Instant) -> Self {
-        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, rest: 0, max_bytes: 12_000_000, deadline }
+        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, rest: 0, max_bytes: 12_000_000, deadline, patience: Duration::from_secs(90) }
     }
     pub fn api(url: &'a str, gap_ms: i64, deadline: Instant) -> Self {
-        Req { page: false, gap_ms, ..Self::page(url, deadline) }
+        Req { page: false, gap_ms, patience: Duration::from_secs(25), ..Self::page(url, deadline) }
     }
 }
 
@@ -329,7 +331,7 @@ impl Net {
                 }
                 std::thread::sleep(wait);
             }
-            let left = req.deadline.saturating_duration_since(Instant::now());
+            let left = req.deadline.saturating_duration_since(Instant::now()).min(req.patience);
             if left < Duration::from_millis(50) {
                 return Err(Refusal::Timeout(host));
             }
@@ -352,7 +354,14 @@ impl Net {
                     self.agent.run(self.agent.configure_request(r).timeout_global(Some(left)).build())
                 }
             };
-            let mut resp = sent.map_err(|e| net_error(&host, e))?;
+            let mut resp = sent.map_err(|e| {
+                let e = net_error(&host, e);
+                // A data service that twice in a row takes too long is left alone for a while.
+                if matches!(e, Refusal::Timeout(_)) && !req.page {
+                    self.store.refused(&host, 0, 0, false);
+                }
+                e
+            })?;
             let status = resp.status().as_u16();
             let head = |k: &str| resp.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
             if matches!(status, 301 | 302 | 303 | 307 | 308) {

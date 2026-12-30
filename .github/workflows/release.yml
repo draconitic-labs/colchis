@@ -16,7 +16,9 @@ jobs:
         include:
           - { os: ubuntu-24.04, label: linux-x86_64, target: x86_64-unknown-linux-musl }
           - { os: ubuntu-24.04-arm, label: linux-arm64, target: aarch64-unknown-linux-musl }
-          - { os: macos-15, label: macos-arm64, target: aarch64-apple-darwin }
+          # Apple silicon machines are often short at GitHub, so an Intel one builds for both. CI tests
+          # on Apple silicon.
+          - { os: macos-15-intel, label: macos-arm64, target: aarch64-apple-darwin }
           - { os: macos-15-intel, label: macos-x86_64, target: x86_64-apple-darwin }
           - { os: windows-2025, label: windows-x86_64, target: x86_64-pc-windows-msvc }
     defaults:
@@ -32,8 +34,12 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq musl-tools
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo test --release --locked --target ${{ matrix.target }}
+      - if: matrix.label != 'macos-arm64'
+        run: cargo test --release --locked --target ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
+      # Apple silicon refuses a program without a signature; the linker adds one.
+      - if: runner.os == 'macOS'
+        run: codesign --verify --verbose target/${{ matrix.target }}/release/colchis && file target/${{ matrix.target }}/release/colchis
       - name: Package
         run: |
           mkdir out

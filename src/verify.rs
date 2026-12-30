@@ -64,7 +64,7 @@ fn work(r: &Record) -> Work {
         authors: list("authors"),
         year: r.date.as_ref().and_then(|d| d.get(..4)?.parse().ok()),
         venue: list("venue").pop().unwrap_or_default(),
-        link: r.url.clone(),
+        link: r.url.replace("https://doi.org/10.48550/arxiv.", "https://arxiv.org/abs/").replace("https://doi.org/10.48550/arXiv.", "https://arxiv.org/abs/"),
         notices,
     }
 }
@@ -78,8 +78,8 @@ impl App {
         let given = BTreeMap::from([(key.to_string(), value.to_string())]);
         loop {
             match self.library.call(&self.net, p, o, &given, limit, end) {
-                // A long list meets every service's limit, so wait as long as it asks.
-                Err(Refusal::Limited(_, s)) if Instant::now() + Duration::from_secs(s as u64 + 1) < end => std::thread::sleep(Duration::from_secs(s.max(1) as u64)),
+                // A long list meets every service's limit, so wait when it asks for a minute or less.
+                Err(Refusal::Limited(_, s)) if s <= 60 && Instant::now() + Duration::from_secs(s as u64 + 1) < end => std::thread::sleep(Duration::from_secs(s.max(1) as u64)),
                 r => return r.map(|a| a.records.iter().map(work).collect()),
             }
         }
@@ -93,7 +93,14 @@ impl App {
                 Err(Refusal::Missing(..)) => first(self.records("datacite.doi", "doi", d, 1, end), format!("doi.org/{d}")),
                 r => first(r, format!("doi.org/{d}")),
             },
-            Id::Arxiv(a) => first(self.records("arxiv.paper", "id", a, 1, end), format!("arxiv.org/abs/{a}")),
+            Id::Arxiv(a) => match first(self.records("arxiv.paper", "id", a, 1, end), format!("arxiv.org/abs/{a}")) {
+                // arXiv allows one request every three seconds. Its DOIs are kept elsewhere too.
+                Err(Refusal::Limited(..) | Refusal::Timeout(_) | Refusal::Server(..)) => {
+                    let d = format!("10.48550/arXiv.{}", a.split('v').next().unwrap_or(a));
+                    first(self.records("datacite.doi", "doi", &d, 1, end), format!("arxiv.org/abs/{a}"))
+                }
+                r => r,
+            },
             Id::Pmid(p) => first(self.records("pubmed.article", "id", p, 1, end), format!("pubmed.ncbi.nlm.nih.gov/{p}")),
             Id::Url(u) => Err(Refusal::BadUrl(u.clone())),
         }
@@ -102,15 +109,25 @@ impl App {
     /// The work an entry means when it gives no identifier.
     fn by_words(&self, r: &Ref, end: Instant) -> Result<Option<Work>, Refusal> {
         let q: String = r.said.split_whitespace().filter(|w| !w.contains("://") && !w.contains("10.")).collect::<Vec<_>>().join(" ").chars().take(300).collect();
-        let title = cite::title_in(&r.said);
+        let (title, book) = (cite::title_in(&r.said), cite::book_in(&r.said));
         let mut near = None;
         let mut trouble = None;
-        // OpenAlex comes last because it allows an address about a hundred searches a day.
-        for (op, q) in [("crossref.match", &q), ("arxiv.title", &title), ("openlibrary.books", &cite::book_in(&r.said)), ("openalex.works", &title)] {
+        for name in cite::indexes(&r.said) {
+            let (op, q) = match name {
+                "crossref" => ("crossref.match", &q),
+                "arxiv" => ("arxiv.title", &title),
+                "books" => ("openlibrary.books", &book),
+                _ => ("openalex.works", &title),
+            };
             if q.split_whitespace().count() < 2 {
                 continue;
             }
-            match self.records(op, "q", q, 6, end) {
+            let found = match self.records(op, "q", q, 6, end) {
+                // arXiv wants three seconds between requests, so it is soon busy. Its titles are kept elsewhere too.
+                Err(Refusal::Limited(..) | Refusal::Timeout(_)) if name == "arxiv" => self.records("datacite.preprint", "q", q, 6, end),
+                r => r,
+            };
+            match found {
                 Ok(found) => {
                     if let Some(w) = cite::pick(r, &found) {
                         if matches!(cite::judge(r, w).0, State::Found | State::Retracted) {
@@ -212,7 +229,12 @@ impl App {
                     c.rank = if wrong.is_empty() { none.0 } else { State::Missing };
                     c.why = format!("{wrong} {}", none.1).trim().to_string();
                 }
-                Err(e) if wrong.is_empty() => c.why = format!("The other indexes don't have it, and {e}"),
+                Err(e) if wrong.is_empty() => {
+                    c.why = format!("The other indexes don't have it, and {e}");
+                    if matches!(&e, Refusal::Limited(h, _) if h == "api.openalex.org") && std::env::var("OPENALEX_API_KEY").is_err() {
+                        c.why += " A free key in OPENALEX_API_KEY allows ten times as many.";
+                    }
+                }
                 Err(_) => {}
             }
         }

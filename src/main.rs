@@ -15,13 +15,13 @@ colchis: web search, page reading and typed data sources for agents
   colchis extract <url> name=css ...         name=css@attr for an attribute, name=css* for a list
   colchis verify <file|url|->                check the sources of a draft, a paper or a reference list
   colchis library [words]                    list data providers, or show the ones that match
-  colchis get <provider.operation> [value] [key=value]... [--limit N]
+  colchis get <provider.operation> [value] [key=value]... [--limit N] [--csv]
   colchis papers|code|law <question>         search one kind of source
   colchis mcp                                serve the same tools over stdio (Model Context Protocol)
   colchis doctor                             check the setup
   colchis cache [clear]
 
-Add --json to any command for structured output.
+Add --json to any command for structured output. --csv gives records as a table for a spreadsheet.
 Settings: COLCHIS_DATA, COLCHIS_CACHE_MB (512), COLCHIS_CONTACT, COLCHIS_COMMERCIAL, HTTPS_PROXY,
 SSL_CERT_FILE, and optional provider keys listed by 'colchis doctor'.";
 
@@ -37,6 +37,36 @@ colchis mcp is started by an agent, which talks to it over standard input. To ad
 
 Waiting for an agent. Press Ctrl-C to stop.";
 
+/// Records as a table: one row each, one column for every field that any of them has.
+fn csv(json: &str) -> String {
+    use serde_json::Value;
+    let all: Value = serde_json::from_str(json).unwrap_or_default();
+    let rows: Vec<&Value> = all["records"].as_array().into_iter().flatten().collect();
+    let mut names = vec![];
+    for k in rows.iter().filter_map(|r| r["fields"].as_object()).flat_map(|f| f.keys()) {
+        if !names.contains(&k) {
+            names.push(k);
+        }
+    }
+    let cell = |v: &Value| {
+        let s = match v {
+            Value::Null => String::new(),
+            Value::String(s) => s.clone(),
+            Value::Array(a) if a.iter().all(Value::is_string) => a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("; "),
+            v => v.to_string(),
+        };
+        // A spreadsheet runs a cell that starts like a formula, and this text comes from outside.
+        let s = if s.starts_with(['=', '+', '-', '@']) && s.parse::<f64>().is_err() { format!("'{s}") } else { s };
+        if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+    };
+    let mut out = ["title", "date", "url", "text"].into_iter().map(String::from).chain(names.iter().map(|n| cell(&Value::from(n.as_str())))).collect::<Vec<_>>().join(",");
+    for r in &rows {
+        out += "\n";
+        out += &["title", "date", "url", "text"].iter().map(|k| cell(&r[*k])).chain(names.iter().map(|n| cell(&r["fields"][n.as_str()]))).collect::<Vec<_>>().join(",");
+    }
+    out
+}
+
 struct Args {
     words: Vec<String>,
     flags: Vec<(String, String)>,
@@ -47,7 +77,7 @@ impl Args {
         let mut raw = raw.peekable();
         while let Some(w) = raw.next() {
             match w.strip_prefix("--") {
-                Some(f) if ["json", "whole", "fresh", "render", "wide"].contains(&f) => a.flags.push((f.into(), "1".into())),
+                Some(f) if ["json", "csv", "whole", "fresh", "render", "wide"].contains(&f) => a.flags.push((f.into(), "1".into())),
                 Some(f) => {
                     let (k, v) = match f.split_once('=') {
                         Some((k, v)) => (k.to_string(), v.to_string()),
@@ -245,7 +275,11 @@ fn main() -> ExitCode {
             return fail(&format!("unknown command '{c}'. {near}See: colchis help"));
         }
     };
-    let form = if a.has("json") {
+    let table = a.has("csv");
+    if table && tool != "get" {
+        return fail("--csv works with get");
+    }
+    let form = if a.has("json") || table {
         Form::Json
     } else if std::io::stdout().is_terminal() {
         Form::Person
@@ -254,7 +288,7 @@ fn main() -> ExitCode {
     };
     match mcp::call(&app, tool, &args.into(), form) {
         Ok(t) => {
-            say(&t);
+            say(&if table { csv(&t) } else { t });
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e),
@@ -283,5 +317,10 @@ mod tests {
             assert!(near(w, "search"), "{w}");
         }
         assert!(!near("fetch", "search"));
+    }
+    #[test]
+    fn records_as_a_table() {
+        let t = super::csv(r#"{"records":[{"title":"A, b","url":"u","fields":{"n":1,"who":["x","y"]}},{"title":"=HYPERLINK(1)","url":"v","date":"2026-01-02","fields":{"n":-2.5,"new":{"a":1}}}]}"#);
+        assert_eq!(t, "title,date,url,text,n,who,new\n\"A, b\",,u,,1,x; y,\n'=HYPERLINK(1),2026-01-02,v,,-2.5,,\"{\"\"a\"\":1}\"");
     }
 }

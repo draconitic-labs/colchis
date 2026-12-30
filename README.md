@@ -67,7 +67,7 @@ The [Glama listing](https://glama.ai/mcp/servers/draconitic-labs/colchis) shows 
 | `library` | Finds a data source and shows how to call it. |
 | `get` | Fetches typed records from that source. |
 
-Every tool is also a command. Run `colchis --help`, and add `--json` for structured output.
+Every tool is also a command. Run `colchis --help`, and add `--json` for structured output. `colchis get … --csv` writes records as a table for a spreadsheet.
 
 ## Check the sources of a text
 
@@ -79,7 +79,7 @@ RETRACTED: [2] Schön, J. H., Kloc, C., & Batlogg, B. (2000). Superconductivity 
   Retracted 2003-03-06, see https://doi.org/10.1038/nature01466
   is: Superconductivity at 52 K in hole-doped C60 (Schön and 2 others, 2000) https://doi.org/10.1038/35046008
 NOT FOUND: [3] Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.
-  No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.
+  No index has a work with this title and these authors.
 DIFFERS: [4] Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR.
   The authors are He and 3 others.
   is: Deep Residual Learning for Image Recognition (He and 3 others, 2016) https://doi.org/10.1109/cvpr.2016.90

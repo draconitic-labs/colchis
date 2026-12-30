@@ -22,6 +22,21 @@ sample = { q = "arctic sea ice extent" }
 expect = "(?i)sea ice"
 
 [[op]]
+id = "preprint"
+about = "Find an arXiv paper by its title, without asking arXiv itself."
+params.q = { about = "Title, or part of it." }
+url = "https://api.datacite.org/dois?client-id=arxiv.content&query=titles.title:%22{q}%22&page[size]={limit}&sort=relevance"
+items = "data"
+title = "{attributes.titles.0.title}"
+link = "https://doi.org/{attributes.doi}"
+date = "{attributes.publicationYear}-01-01"
+fields = { doi = "attributes.doi", authors = "attributes.creators.*.familyName" }
+direct = true
+ttl_h = 168
+sample = { q = "Attention Is All You Need" }
+expect = "10.48550"
+
+[[op]]
 id = "doi"
 about = "The record behind any DOI, whichever agency registered it."
 params.doi = { about = "DOI such as 10.5281/zenodo.1003150." }

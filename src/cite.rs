@@ -84,6 +84,7 @@ re!(
 
 re!(BRITISH, r"([a-z]{2})is(ations?|e|ed|es|ing|ers?)\b");
 re!(COLOUR, r"([a-z]{2})our(s|al|ed|ing)?\b");
+re!(JOURNAL, r"(?i)\d\s?\(\d+(?:[-–/]\d+)?\)\s?[:,]|\b(?:journal|proceedings|proc\.|conference|trans\.|transactions|arxiv|workshop|symposium)");
 // "Barlow, H. in Sensory Communication (ed. Rosenblith, W.) 217–234"
 re!(CHAPTER, r"^(?:\p{Lu}[\p{L}’'-]+,?\s(?:\p{Lu}\.[\s-]?){1,4}(?:(?:,|&|and)\s+)?)+(?:et al\.\s+)?in \p{Lu}");
 re!(
@@ -309,7 +310,7 @@ fn list(s: &str) -> Vec<Ref> {
         }
         empty_before = false;
     }
-    out.into_iter().map(|(n, t)| entry(&n, &t)).filter(|r| !r.ids.is_empty() || (r.full && YEAR.is_match(&r.said))).collect()
+    out.into_iter().map(|(n, t)| entry(&n, &t)).filter(|r| !r.ids.is_empty() || (r.full && (!r.label.is_empty() || YEAR.is_match(&r.said)))).collect()
 }
 
 fn at_in(p: &str, id: &Id) -> usize {
@@ -505,7 +506,7 @@ pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     }
     let years: Vec<i32> = YEAR.captures_iter(&URL.replace_all(&DOI.replace_all(&r.said, " "), " ")).filter_map(|c| c[1].parse().ok()).collect();
     if let Some(y) = w.year.filter(|y| !years.is_empty() && years.iter().all(|s| (s - y).abs() > 1)) {
-        notes.push(format!("It is dated {y}."));
+        notes.push(format!("The index dates it {y}."));
     }
     (state, notes.join(" "))
 }
@@ -546,6 +547,17 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
 
+/// The indexes that could have an entry without an identifier, in the order to ask them. OpenAlex
+/// comes last because it allows an address about a hundred searches a day.
+pub fn indexes(said: &str) -> Vec<&'static str> {
+    let old = YEAR.captures_iter(said).filter_map(|c| c[1].parse::<i32>().ok()).max().is_some_and(|y| y < 1991);
+    let mut out = vec!["crossref"];
+    out.extend((!old).then_some("arxiv"));
+    out.extend((!JOURNAL.is_match(said)).then_some("books"));
+    out.push("openalex");
+    out
+}
+
 /// What to say of an entry that none of the indexes has.
 pub fn absent(r: &Ref) -> (State, &'static str) {
     if CHAPTER.is_match(&r.said) {
@@ -553,7 +565,7 @@ pub fn absent(r: &Ref) -> (State, &'static str) {
     } else if GREY.is_match(&r.said) {
         (State::Unsure, "Not in the indexes, which hold few theses, reports and notes. Look for the work itself.")
     } else {
-        (State::Missing, "No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.")
+        (State::Missing, "No index has a work with this title and these authors.")
     }
 }
 
@@ -664,6 +676,12 @@ mod tests {
         );
         let book = work("Social Creativity", &["Montuori"], 2020);
         assert_eq!(judge(&r, pick(&r, std::slice::from_ref(&book)).unwrap()).0, State::Unsure);
+    }
+    #[test]
+    fn each_index_is_asked_only_for_what_it_could_have() {
+        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["crossref", "books", "openalex"]);
+        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["crossref", "arxiv", "openalex"]);
+        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["crossref", "arxiv", "books", "openalex"]);
     }
     #[test]
     fn a_publisher_is_no_title() {

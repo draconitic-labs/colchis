@@ -11,17 +11,6 @@
   "year": 2000
  },
  {
-  "state": "not found",
-  "label": "3",
-  "n": 3,
-  "said": "Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.",
-  "why": "No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.",
-  "title": "",
-  "link": "",
-  "by": "",
-  "year": null
- },
- {
   "state": "differs",
   "label": "4",
   "n": 4,
@@ -42,6 +31,17 @@
   "link": "https://doi.org/10.1002/j.1538-7305.1948.tb00917.x",
   "by": "Shannon",
   "year": 1948
+ },
+ {
+  "state": "not found",
+  "label": "3",
+  "n": 3,
+  "said": "Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.",
+  "why": "No index has a work with this title and these authors.",
+  "title": "",
+  "link": "",
+  "by": "",
+  "year": null
  },
  {
   "state": "found",

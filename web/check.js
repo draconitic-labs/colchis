@@ -14,11 +14,12 @@ const answer = (w, n) => {
 };
 const bytes = (s) => new TextEncoder().encode(s);
 
-const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+// A timer keeps 32 bits of its number, so a long time below zero can come out as days.
+const wait = (s) => new Promise((r) => setTimeout(r, Math.max(0, s * 1000)));
 class Unsure extends Error {}
 /** One question to an index: its answer, or null when it says there is no such thing. Each index
  *  gets one question at a time, and after a refusal a longer pause each time. */
-const last = {}, from = {};
+const last = {}, from = {}, slow = {}, shut = { why: (host) => `The other indexes don’t have it, and ${host} can’t be asked for the next ${shut[host] - Date.now() > 36e5 ? `${Math.ceil((shut[host] - Date.now()) / 36e5)} hours` : `${Math.ceil((shut[host] - Date.now()) / 6e4)} minutes`}.` };
 const ask = (url) => {
   const host = new URL(url).hostname;
   // Crossref allows one search a second, PubMed three requests.
@@ -32,14 +33,19 @@ const ask = (url) => {
   return mine;
 };
 async function put(host, url) {
+  if (shut[host] > Date.now()) throw new Unsure(shut.why(host));
   for (let pause = 3; ; pause *= 3) {
     let r;
-    try { r = await fetch(url, { signal: AbortSignal.timeout(25000) }); } catch { r = null; }
+    try { r = await fetch(url, { signal: AbortSignal.timeout(25000) }); slow[host] = 0; }
+    catch { if ((slow[host] = (slow[host] ?? 0) + 1) > 1) shut[host] = Date.now() + 6e4 * slow[host]; }
+    if (!r && shut[host] > Date.now()) throw new Unsure(`The other indexes don’t have it, and ${host} does not answer.`);
     if (r?.status === 404) return null;
     if (r?.ok) return r.json();
     if (r && r.status !== 429 && r.status < 500) throw new Unsure(`${host} answered ${r.status}.`);
+    const asked = +r?.headers.get("retry-after") || 0;
+    if (asked > 60) { shut[host] = Date.now() + asked * 1000; throw new Unsure(shut.why(host)); }
     if (pause > 27) throw new Unsure(r?.status === 429 ? `${host} is busy. Try again in a while.` : `${host} did not answer.`);
-    await wait(Math.max(pause, Math.min(+r?.headers.get("retry-after") || 0, 60)));
+    await wait(Math.max(pause, asked));
   }
 }
 const q = encodeURIComponent;
@@ -72,18 +78,18 @@ async function named([kind, id]) {
   if (c) return crossref(c.message);
   return p && !p.error ? { title: p.title, authors: p.authors.map((a) => a.name.replace(/ \S+$/, "")), year: parseInt(p.pubdate), link: `https://pubmed.ncbi.nlm.nih.gov/${id}/` } : null;
 }
-/** Works that a reference without an identifier may mean, one index after another. */
-const searches = [
-  async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
-  async (r) => (await ask(`https://api.datacite.org/dois?client-id=arxiv.content&page%5Bsize%5D=5&query=${q(`titles.title:"${r.title.replace(/["\\]/g, " ")}"`)}`)).data.map(datacite),
-  async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.book)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
-  async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
-];
+/** Works that a reference without an identifier may mean, one index after another. arXiv answers no
+ *  other site's page, but OpenAlex has its papers too. */
+const searches = {
+  crossref: async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
+  books: async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.book)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
+  openalex: async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
+};
 
 /** The work a reference describes, or the nearest to it, and what went wrong on the way. */
 async function search(r, settle) {
   let near, trouble;
-  if (r.title.split(/\s+/).length > 1) for (const s of searches) {
+  if (r.title.split(/\s+/).length > 1) for (const s of r.indexes.flatMap((n) => searches[n] ?? [])) {
     try {
       const hit = settle(await s(r), false);
       if (hit?.sure) return [hit];
