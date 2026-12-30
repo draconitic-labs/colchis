@@ -76,7 +76,7 @@ async function named([kind, id]) {
 const searches = [
   async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
   async (r) => (await ask(`https://api.datacite.org/dois?client-id=arxiv.content&page%5Bsize%5D=5&query=${q(`titles.title:"${r.title.replace(/["\\]/g, " ")}"`)}`)).data.map(datacite),
-  async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.title)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
+  async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.book)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
   async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
 ];
 
@@ -114,7 +114,7 @@ async function check(w, r, i) {
   const [near, trouble] = await search(r, settle);
   if (near) return wrong ? { ...near, state: near.state === "retracted" ? "retracted" : "differs", why: `${wrong} ${near.why}`.trim() } : near;
   if (trouble && !wrong) throw trouble;
-  return page ? { state: "not checked", why: "Not in the indexes, but it names a page. Open it to see for yourself.", link: page } : { state: "not found", why: `${wrong} No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.`.trim() };
+  return page ? { state: "not checked", why: "Not in the indexes, but it names a page. Open it to see for yourself.", link: page } : { state: wrong ? "not found" : r.absent[0], why: `${wrong} ${r.absent[1]}`.trim() };
 }
 
 const $ = (id) => document.getElementById(id);

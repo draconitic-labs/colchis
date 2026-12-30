@@ -3,3 +3,4 @@
 /dist
 /out
 /web/target
+/web/check.wasm

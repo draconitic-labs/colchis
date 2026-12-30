@@ -65,7 +65,10 @@ macro_rules! re {
     };
 }
 re!(HEADING, r"(?i)^[#*\s]*(?:\d+\.?\s*|[ivx]+\.\s*)?(?:references(?: and notes| cited)?|bibliography|works cited|literature(?: cited)?|reference list|sources)[*:\s]*$");
-re!(AFTER, r"(?i)^[#*\s]*(?:[A-Z]\.?\s+|\d+\.?\s+)?(?:appendix|appendices|supplementary|acknowledge?ments?|checklist|author contributions|about the authors?)\b[^.]{0,60}$");
+re!(
+    AFTER,
+    r"(?i)^[#*\s]*(?:[A-Z]\.?\s+|\d+\.?\s+)?(?:(?:end|foot)?notes[*:\s]*|(?:appendix|appendices|supplementary|acknowledge?ments?|checklist|author contributions|about the authors?)\b[^.]{0,60})$"
+);
 re!(MARK, r"^\s*(?:\[(?P<a>\d{1,3}|[A-Za-z][\w+&’' .,-]{0,40}\d{2,4}[a-z]?)\]|\((?P<b>\d{1,3})\)|(?P<c>\d{1,3})\.|[-*•‣])(?:\s+(?P<rest>\S.*)|\s*)$");
 re!(ENTRY, r"(?m)^\s*@(\w+)\s*[{(]\s*([^,\s]*)\s*,");
 re!(DOI, r#"(?i)\b10\.\d{4,9}/[^\s"<>{}|\\^`]+"#);
@@ -74,7 +77,19 @@ re!(PMID, r"(?i)(?:\bpmid:?\s*|pubmed\.ncbi\.nlm\.nih\.gov/)(\d{4,9})");
 re!(URL, r#"(?i)\bhttps?://[^\s"<>\]}|\\^`]+"#);
 re!(YEAR, r"\b(1[6-9]\d\d|20\d\d)[a-z]?\b");
 re!(QUOTE, r#"[“"]([^“”"]{25,400})[”"]"#);
-re!(NEW, r"^\s*(?:\p{Lu}[\p{L}’'-]+(?:\s\p{Lu}[\p{L}’'-]+)?,?\s+(?:\p{Lu}\.|\p{Lu}[\p{L}’'-]+|et al|and |& )|\p{Lu}\.\s?(?:\p{Lu}\.\s?)*\p{Lu}[\p{L}’'-]+)");
+re!(
+    NEW,
+    r"^\s*(?:(?:(?:de|du|da|di|del|della|dos|van|von|der|den|ter|ten|la|le|el|al)\s+){0,3}\p{Lu}[\p{L}’'-]+(?:\s(?:(?:de|du|da|di|van|von|der|den|la|le)\s+){0,3}\p{Lu}[\p{L}’'-]+)?,?\s+(?:\p{Lu}\.|\p{Lu}[\p{L}’'-]+|et al|and |& )|\p{Lu}\.\s?(?:\p{Lu}\.\s?)*\p{Lu}[\p{L}’'-]+)"
+);
+
+re!(BRITISH, r"([a-z]{2})is(ations?|e|ed|es|ing|ers?)\b");
+re!(COLOUR, r"([a-z]{2})our(s|al|ed|ing)?\b");
+// "Barlow, H. in Sensory Communication (ed. Rosenblith, W.) 217–234"
+re!(CHAPTER, r"^(?:\p{Lu}[\p{L}’'-]+,?\s(?:\p{Lu}\.[\s-]?){1,4}(?:(?:,|&|and)\s+)?)+(?:et al\.\s+)?in \p{Lu}");
+re!(
+    GREY,
+    r"(?i)\b(?:thesis|dissertation|lecture notes|(?:technical|tech\.?|research) rep(?:ort|\.)|working paper|white paper|manuscript|unpublished|in preparation|personal communication|user(?:'s|’s)? (?:guide|manual)|press release)\b"
+);
 
 /// Letters without their marks, in lower case, so that "Šidák" matches "Sidak".
 pub fn fold(s: &str) -> String {
@@ -94,6 +109,18 @@ pub fn fold(s: &str) -> String {
         }
     }
     out
+}
+
+/// A title in one spelling, whichever side of the Atlantic it comes from: twice, with its hyphenated
+/// words apart and as one, since indexes and authors disagree on both.
+fn level(s: &str) -> [String; 2] {
+    let mut s = fold(s);
+    for (g, name) in [("α", "alpha"), ("β", "beta"), ("γ", "gamma"), ("λ", "lambda"), ("μ", "mu"), ("π", "pi"), ("σ", "sigma"), ("ω", "omega")] {
+        s = s.replace(g, name);
+    }
+    let s = BRITISH.replace_all(&s, "${1}iz$2");
+    let s = COLOUR.replace_all(&s, "${1}or$2").replace(['‐', '‑'], "-");
+    [s.replace('-', " "), s.replace('-', "")]
 }
 
 /// Only letters and digits, for finding a quotation whatever its spacing and punctuation.
@@ -232,7 +259,15 @@ fn run(s: &str) -> Option<usize> {
 
 /// The entries of a list of references.
 fn list(s: &str) -> Vec<Ref> {
-    let lines: Vec<&str> = s.lines().collect();
+    let mut any = false;
+    let lines: Vec<&str> = s
+        .lines()
+        .take_while(|l| {
+            let end = any && AFTER.is_match(l);
+            any |= !l.trim().is_empty();
+            !end
+        })
+        .collect();
     let marks = lines.iter().filter(|l| MARK.is_match(l)).count();
     let mut out: Vec<(String, String)> = vec![];
     let mut empty_before = true;
@@ -245,9 +280,6 @@ fn list(s: &str) -> Vec<Ref> {
         // Page breaks and page numbers fall in the middle of entries.
         if l.starts_with("## Page ") || l.trim().chars().all(|c| c.is_ascii_digit()) {
             continue;
-        }
-        if !out.is_empty() && AFTER.is_match(l) {
-            break;
         }
         let was = out.last().map(|e| e.1.as_str()).unwrap_or("");
         let done = (YEAR.is_match(was) || !ids(was).is_empty()) && was.trim_end().ends_with(['.', ')', ']', '/']) | was.trim_end().ends_with(|c: char| c.is_ascii_digit());
@@ -346,6 +378,24 @@ pub fn references(s: &str) -> Vec<Ref> {
 
 /// The part of an entry that is most likely its title, for an index that searches titles only.
 pub fn title_in(said: &str) -> String {
+    let t = title_words(said);
+    // "The Organization of Behaviour (Wiley, New York, 1949)", "Positions (A": the bracket is no part of it.
+    match t.find(" (").filter(|i| *i > 3 && (!t[*i..].contains(')') || YEAR.is_match(&t[*i..]) || t[*i..].contains(" ed"))) {
+        Some(i) => t[..i].to_string(),
+        None => t,
+    }
+}
+/// The title for an index of books. Many books are called "Selected Essays", so a short title goes
+/// with the first author's name.
+pub fn book_in(said: &str) -> String {
+    let t = title_in(said);
+    let name = re_find(r"^\s*(?:[a-z]{2,3}\s)*(\p{Lu}[\p{L}’'-]+),|^\s*(?:\p{Lu}[\p{L}.’'-]*\s)+?(\p{Lu}[\p{L}’'-]+)(?:\.|,| and | & )", said);
+    match name.and_then(|c| c.get(1).or(c.get(2)).map(|m| m.as_str().to_string())) {
+        Some(n) if t.split_whitespace().count() < 4 => format!("{t} {n}"),
+        _ => t,
+    }
+}
+fn title_words(said: &str) -> String {
     if let Some(c) = QUOTE.captures(said).or_else(|| re_find(r"[“‘]([^“”]{15,300})[”’]", said)) {
         return c[1].trim_end_matches([',', '.']).to_string();
     }
@@ -367,7 +417,11 @@ pub fn title_in(said: &str) -> String {
     }
     // Otherwise the sentence with the most plain words.
     let plain = |p: &str| p.split_whitespace().filter(|w| w.len() > 1 && w.starts_with(|c: char| c.is_lowercase())).count() * 2 + p.split_whitespace().count();
-    parts().max_by_key(|p| plain(p)).unwrap_or("").to_string()
+    let publisher = |p: &str| {
+        let p = p.split(" (").next().unwrap_or("");
+        YEAR.is_match(p) || ["Press", "University", "Springer", "Wiley"].iter().any(|w| p.contains(w))
+    };
+    parts().max_by_key(|p| (!publisher(p), plain(p))).unwrap_or("").to_string()
 }
 fn re_find<'a>(x: &str, s: &'a str) -> Option<regex::Captures<'a>> {
     Regex::new(x).expect("built-in pattern").captures(s)
@@ -375,16 +429,18 @@ fn re_find<'a>(x: &str, s: &'a str) -> Option<regex::Captures<'a>> {
 
 /// How much of a real title the text gives, from 0 to 1. Leaving out a subtitle is fine.
 pub fn title_match(said: &str, title: &str) -> f32 {
-    let said = fold(said);
-    let title = fold(title);
-    let title = title.trim_start_matches("retracted:").trim_start_matches("retracted article:").trim_start_matches("withdrawn:");
-    let all = text::coverage(&text::terms(title), &said);
-    let head = title.split([':', '?']).next().unwrap_or("");
-    let t = text::terms(head);
-    let short = if t.len() >= 3 { text::coverage(&t, &said) } else { 0.0 };
-    // Stop words alone ("It", "Us") leave nothing to weigh.
-    let same = squash(&said).contains(&squash(title)) && !title.is_empty();
-    if same { 1.0 } else { all.max(short) }
+    let said = level(said).join(" ");
+    let one = |title: &String| {
+        let title = title.trim_start_matches("retracted:").trim_start_matches("retracted article:").trim_start_matches("withdrawn:");
+        let all = text::coverage(&text::terms(title), &said);
+        let head = title.split([':', '?']).next().unwrap_or("");
+        let t = text::terms(head);
+        let short = if t.len() >= 3 { text::coverage(&t, &said) } else { 0.0 };
+        // Stop words alone ("It", "Us") leave nothing to weigh.
+        let same = squash(&said).contains(&squash(title)) && !title.is_empty();
+        if same { 1.0 } else { all.max(short) }
+    };
+    level(title).iter().map(one).fold(0.0, f32::max)
 }
 
 fn author_named(said: &str, w: &Work) -> bool {
@@ -458,10 +514,21 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
         let year = w.year.is_some_and(|y| r.said.contains(&y.to_string()));
         // The words of a title also turn up scattered over an entry by chance. Without one of its
         // authors, the title must stand there as written, and be longer than a word or two.
-        let written = squash(&r.said).contains(&squash(w.title.split(':').next().unwrap_or("")));
+        let written = squash(&level(&r.said)[1]).contains(&squash(&level(w.title.split(':').next().unwrap_or(""))[1]));
         if t < 0.75 || (!by && (short || !written)) { 0.0 } else { t + if by { 1.0 } else { 0.0 } + if year { 0.3 } else { 0.0 } }
     };
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+}
+
+/// What to say of an entry that none of the indexes has.
+pub fn absent(r: &Ref) -> (State, &'static str) {
+    if CHAPTER.is_match(&r.said) {
+        (State::Unsure, "The entry gives no title for the chapter, so there is nothing to look up.")
+    } else if GREY.is_match(&r.said) {
+        (State::Unsure, "Not in the indexes, which hold few theses, reports and notes. Look for the work itself.")
+    } else {
+        (State::Missing, "No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.")
+    }
 }
 
 #[cfg(test)]
@@ -527,5 +594,45 @@ mod tests {
         assert_eq!(judge(&r("10.1038/s41586-021-03819-2"), &gone).0, State::Retracted);
         assert!(pick(&r("Jumper J, et al. (2021). Highly accurate protein structure prediction with AlphaFold."), &[work("Protein design", &["X Y"], 2020), real]).is_some());
         assert_eq!(fold("Šidák Łukasz, Rad´o, G¨odel"), "sidak lukasz, rado, godel");
+    }
+    #[test]
+    fn one_title_in_two_spellings() {
+        for (said, title) in [
+            (
+                "Bell, A. J. & Sejnowski, T. J. An information maximisation approach to blind separation and blind de-convolution. Neural Comput. 7, 1129–1159 (1995).",
+                "An Information-Maximization Approach to Blind Separation and Blind Deconvolution",
+            ),
+            (
+                "Tschacher, W. & Haken, H. Intentionality in nonequilibrium systems? The functional aspects of selforganised pattern formation. New Ideas Psychol. 25, 1–15 (2007).",
+                "Intentionality in non-equilibrium systems? The functional aspects of self-organized pattern formation",
+            ),
+            ("Tom Melham. A mechanized theory of the picalculus in HOL. Nordic Journal of Computing, 1(1):50–76, 1995.", "A Mechanized Theory of the π-Calculus in HOL"),
+            ("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949).", "The Organization of Behavior"),
+        ] {
+            assert!(title_match(said, title) > 0.9, "{title}: {}", title_match(said, title));
+        }
+        assert_eq!(title_in("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), "The Organization of Behaviour");
+        assert_eq!(book_in("Berger, J. (2001). Selected Essays. New York: Vintage."), "Selected Essays Berger");
+        assert_eq!(book_in("John H. Reppy. Concurrent Programming. Cambridge University Press, 1999."), "Concurrent Programming Reppy");
+        assert_eq!(title_in("Derrida, J. (1981). Positions (A. Bass, Trans.). Chicago: Chicago University Press."), "Positions");
+        assert_eq!(
+            title_in("Gibson-Graham, J. K. (1996), The End of Capitalism (As We Knew It): A Feminist Critique. Oxford: Blackwell."),
+            "The End of Capitalism (As We Knew It): A Feminist Critique"
+        );
+    }
+    #[test]
+    fn what_no_index_could_have() {
+        let state = |s: &str| absent(&entry("", s)).0;
+        assert_eq!(state("Barlow, H. in Sensory Communication (ed. Rosenblith, W.) 217–234 (MIT Press, 1961)."), State::Unsure);
+        assert_eq!(state("Rescorla, R. A. & Wagner, A. R. in Classical Conditioning II (eds Black, A. H.) 64–99 (New York, 1972)."), State::Unsure);
+        assert_eq!(state("Jawahar Lal Chirimar. Proof Theoretic Approach. PhD thesis, University of Pennsylvania, May 1995."), State::Unsure);
+        assert_eq!(state("Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating in long-form generation. Transactions of the ACL, 10."), State::Missing);
+    }
+    #[test]
+    fn names_with_small_words_and_notes_after_the_list() {
+        let r = references(
+            "Text.\n\nReferences\n\nBohm, D. (2004). On Creativity. London: Routledge.\nde Brabandere, L. (2005). The Forgotten Half of Change: Greater Creativity. Chicago: Dearborn. 2005.\nNotes to an invited talk at the Workshop on Creativity.\nGuillet de Monthoux, P. (2004). The Art Firm: Aesthetic Management. Stanford: Stanford Business Books.\nIser, W. (2006). How to Do Theory. Oxford: Blackwell.\n\nNotes\ni\n\n* A nationwide programme should be introduced in 2004 to engage enterprises.\n* Broadcasters should take the same approach, see Foster (2004).\n",
+        );
+        assert_eq!(r.len(), 4, "{r:#?}");
     }
 }

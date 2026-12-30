@@ -106,7 +106,7 @@ impl App {
         let mut near = None;
         let mut trouble = None;
         // OpenAlex comes last because it allows an address about a hundred searches a day.
-        for (op, q) in [("crossref.match", &q), ("arxiv.title", &title), ("openlibrary.books", &title), ("openalex.works", &title)] {
+        for (op, q) in [("crossref.match", &q), ("arxiv.title", &title), ("openlibrary.books", &cite::book_in(&r.said)), ("openalex.works", &title)] {
             if q.split_whitespace().count() < 2 {
                 continue;
             }
@@ -200,7 +200,8 @@ impl App {
             }
         }
         if !done && r.full {
-            match self.by_words(r, end) {
+            let none = cite::absent(r);
+            match if none.0 == State::Unsure && none.1.contains("no title") { Ok(None) } else { self.by_words(r, end) } {
                 Ok(Some(w)) => {
                     let (s, why) = cite::judge(r, &w);
                     // The work is real; its identifier is not.
@@ -208,8 +209,8 @@ impl App {
                     settle(&mut c, &w, (s, why), &wrong);
                 }
                 Ok(None) => {
-                    c.rank = State::Missing;
-                    c.why = format!("{wrong} No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.").trim().to_string();
+                    c.rank = if wrong.is_empty() { none.0 } else { State::Missing };
+                    c.why = format!("{wrong} {}", none.1).trim().to_string();
                 }
                 Err(e) if wrong.is_empty() => c.why = e.to_string(),
                 Err(_) => {}
