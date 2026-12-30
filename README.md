@@ -1,37 +1,54 @@
+<!-- mcp-name: io.github.draconitic-labs/colchis -->
 # Colchis
 
-Colchis reads the web for AI agents and people at a terminal. It turns pages and PDFs into clean Markdown, searches inside the sites you name, and fetches typed records from 44 public data sources. It runs on your machine as one program, with no account, key or fee.
+Colchis reads web pages and PDFs into Markdown, searches inside the sites you name, and fetches typed records from 44 public data sources. It is one program on your own machine, a command and an MCP server, with no account, key or fee.
 
 ```console
-$ colchis search "What is the default max-age of a preflight response?" --sites developer.mozilla.org
-$ colchis read https://www.rfc-editor.org/rfc/rfc9110.html --find "what does 422 mean"
-$ colchis get pypi.package name=numpy
+$ colchis https://www.rfc-editor.org/rfc/rfc9110.html --find "what does 422 mean"
+$ colchis "What is the default max-age of a preflight response?" --sites developer.mozilla.org
+$ colchis get pypi.package numpy
 ```
 
-The same program is an MCP server, so an agent gets the same tools.
+Every answer links to its source, and the link opens at the passage.
 
 **What it is good at, and what it is not.** Reading a page you already have works well. Searching a site you name found the answer to half of our unseen test questions. Colchis has no index of the whole web, so a question with no site named usually returns Wikipedia or a loosely related page: see [the measurements](#measurements). Shopping, local businesses, forums and social media are weak. Check that a passage answers your question before you use it.
 
 ## Install
 
-Download an archive for Linux (x86-64) or macOS (Apple silicon, not yet tested) from [Releases](https://github.com/draconitic-labs/colchis/releases) and put `colchis` on your `PATH`. Or build it with Rust 1.91 or later and a C compiler, which the bundled SQLite needs:
+| | |
+| --- | --- |
+| Linux, macOS | `curl -fsSL https://draconitic.com/colchis/install.sh \| sh` |
+| Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
+| Homebrew | `brew install draconitic-labs/tap/colchis` |
+| Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
+| uv | `uvx --index https://draconitic.com/simple colchis` |
+| npm | `npx https://github.com/draconitic-labs/colchis/releases/latest/download/colchis-npm.tgz` |
+| Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --locked` |
 
-```sh
-cargo install --git https://github.com/draconitic-labs/colchis --locked
-colchis doctor
-```
+The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 
-`doctor` lists what works. Two features use programs you may already have: PDFs need `pdftotext` (from poppler), and `--render` needs Chromium or Chrome.
+Two things get better with a program you may already have. Pages that are empty without JavaScript are read when Chromium, Chrome or Edge is installed, and PDFs keep more of their layout with `pdftotext`. `colchis doctor` shows what was found.
 
 ## Use it from an agent
 
-Claude Code:
+Claude Code, as a plugin that brings its own copy of the program:
 
-```sh
-claude mcp add colchis -- colchis mcp
+```
+/plugin marketplace add draconitic-labs/colchis
+/plugin install colchis@colchis
 ```
 
-Any other MCP client:
+Codex and Gemini CLI:
+
+```sh
+codex plugin marketplace add draconitic-labs/colchis
+gemini extensions install https://github.com/draconitic-labs/colchis
+```
+
+Claude Desktop: open [colchis.mcpb](https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.mcpb).
+
+Any other MCP client, with `colchis` installed:
 
 ```json
 { "mcpServers": { "colchis": { "command": "colchis", "args": ["mcp"] } } }
@@ -63,7 +80,7 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 
 ## How it treats websites
 
-Colchis sends one name to every site, `Colchis/0.1.0 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+Colchis sends one name to every site, `Colchis/0.2.0 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
 
 An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 
@@ -75,7 +92,7 @@ If a site refuses, you get the reason and another route, which may be opening th
 
 - Requests to private, local and cloud-metadata addresses are blocked. The check applies to the address actually connected to and runs again after each redirect.
 - Size, time and redirect limits apply to every request.
-- PDFs are read inside a Bubblewrap sandbox where one is available. Chromium runs as a separate process whose traffic passes through the same address checks.
+- PDFs are read in a separate process, inside a Bubblewrap sandbox where one is available. Chromium runs as a separate process whose traffic passes through the same address checks.
 - Over MCP, page text sits between markers with a random tag, and the agent is told to treat it as data. This lowers the risk of a page steering an agent. It cannot remove it.
 
 `colchis mcp` talks over standard input and output only. It opens no port, so it cannot serve as a public proxy.
@@ -112,6 +129,8 @@ Two of the five pages Colchis missed led to fixes made after this run. The table
 | `COLCHIS_CACHE_MB` | Largest cache size. Default 512. The oldest pages go first. |
 | `COLCHIS_CONTACT` | An address to add to requests. Wikipedia then allows 200 requests a minute instead of 10. |
 | `COLCHIS_COMMERCIAL` | Set to `1` to leave out noncommercial sources. |
+| `HTTPS_PROXY`, `NO_PROXY` | A proxy to go through, and hosts to reach without it. |
+| `SSL_CERT_FILE` | Certificates to trust instead of the built-in list. |
 
 ## Add a data source
 

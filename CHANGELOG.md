@@ -4,4 +4,5 @@
 - On a terminal, output has no markers for agents. Piped output and MCP keep them.
 - `read` exits with status 1 when no page could be read.
 - `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE` are respected.
-- `--render` finds Chrome and Edge on macOS and Windows.
+- Pages that are empty without JavaScript are read with the installed Chromium, Chrome or Edge, without `--render`.
+- Questions written as buttons in folding lists are kept.

@@ -7,7 +7,7 @@ Reads out/colchis-<os>-<arch>.tar.gz and writes, beside them: checksums, Python 
 package, the Claude Desktop bundle, the Homebrew formula, the Scoop manifest, the Python index
 page and server.json. Standard library only."""
 
-import base64, gzip, hashlib, io, json, os, pathlib, stat, sys, tarfile, zipfile
+import base64, gzip, hashlib, io, json, pathlib, stat, struct, sys, tarfile, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(sys.argv[1]).resolve()
@@ -101,7 +101,18 @@ def npm(sums):
     (OUT / "colchis-npm.tgz").write_bytes(gzip.compress(raw.getvalue(), 9, mtime=0))
 
 
-def bundle(labels):
+def universal():
+    """Both Mac builds in one file, as lipo makes it."""
+    slices = [(0x01000007, 3, program("macos-x86_64")[1]), (0x0100000C, 0, program("macos-arm64")[1])]
+    head, body, at = struct.pack(">II", 0xCAFEBABE, len(slices)), b"", 1 << 14
+    for cpu, sub, data in slices:
+        head += struct.pack(">IIIII", cpu, sub, at, len(data), 14)
+        body += data + b"\0" * (-len(data) % (1 << 14))
+        at = (1 << 14) + len(body)
+    return head.ljust(1 << 14, b"\0") + body
+
+
+def bundle():
     """One file that Claude Desktop installs with a double click."""
     tools = [("search", "Answers a question with passages, sources and dates."), ("read", "Up to 10 pages or PDFs as Markdown."), ("map", "Lists a site's pages."), ("crawl", "Reads a section of a site and keeps it for later searches."), ("extract", "Pulls named fields out of a page with CSS selectors."), ("library", "Finds a data source and shows how to call it."), ("get", "Fetches typed records from a data source.")]
     run = lambda f: {"command": f"${{__dirname}}/{f}", "args": ["mcp"]}
@@ -125,8 +136,8 @@ def bundle(labels):
     with zipfile.ZipFile(OUT / "colchis.mcpb", "w") as z:
         add(z, "manifest.json", json.dumps(manifest, indent=2))
         add(z, "icon.png", (ROOT / "assets/icon.png").read_bytes())
-        for name, label in labels.items():
-            add(z, name, program(label)[1], True)
+        for name, data in {"colchis-macos": universal(), "colchis.exe": program("windows-x86_64")[1], "colchis-linux": program("linux-x86_64")[1]}.items():
+            add(z, name, data, True)
 
 
 def main():
@@ -146,7 +157,7 @@ def main():
     npm(sums)
     if missing:
         return
-    bundle({"colchis-macos": "macos-universal" if (OUT / "colchis-macos-universal.tar.gz").exists() else "macos-arm64", "colchis.exe": "windows-x86_64", "colchis-linux": "linux-x86_64"})
+    bundle()
 
     s = lambda l: sums[f"colchis-{l}.tar.gz"]
     block = lambda l: f'      url "{FILES}/colchis-{l}.tar.gz"\n      sha256 "{s(l)}"\n'
