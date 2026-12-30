@@ -72,7 +72,18 @@ Every tool is also a command. Run `colchis --help`, and add `--json` for structu
 ## Check the sources of a text
 
 ```console
-@@VERIFY@@
+$ colchis verify references.txt
+6 sources: 2 found, 2 differ, 1 not found, 1 retracted.
+
+RETRACTED: [2] Schön, J. H., Kloc, C., & Batlogg, B. (2000). Superconductivity at 52 K in hole-doped C60. Nature, 408, 549-552.
+  Retracted 2003-03-06, see https://doi.org/10.1038/nature01466
+  is: Superconductivity at 52 K in hole-doped C60 (Schön and 2 others, 2000) https://doi.org/10.1038/35046008
+NOT FOUND: [3] Marchetti, L., & Okafor, D. (2022). Adaptive retrieval gating for grounded citation in long-form generation. Transactions of the ACL, 10, 1187-1203.
+  No work with this title and these authors in Crossref, OpenAlex, arXiv or Open Library.
+DIFFERS: [4] Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR.
+  The authors are He and 3 others.
+  is: Deep Residual Learning for Image Recognition (He and 3 others, 2016) https://doi.org/10.1109/cvpr.2016.90
+…
 ```
 
 It reads Markdown, text, BibTeX, Word files, PDFs and web pages. Works are looked up in Crossref, DataCite, PubMed, arXiv, Open Library and OpenAlex, one request at a time, so a paper with forty references takes a minute or two. For a web page it opens the link and looks for the words quoted from it. "Not found" means that none of the indexes has the work: theses, reports, standards and old chapters are often missing from them, so look for the work itself before striking it out.

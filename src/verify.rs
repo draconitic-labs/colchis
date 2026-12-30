@@ -113,7 +113,7 @@ impl App {
             match self.records(op, "q", q, 6, end) {
                 Ok(found) => {
                     if let Some(w) = cite::pick(r, &found) {
-                        if cite::judge(r, w).0 != State::Differs {
+                        if matches!(cite::judge(r, w).0, State::Found | State::Retracted) {
                             return Ok(Some(w.clone()));
                         }
                         near.get_or_insert_with(|| w.clone());

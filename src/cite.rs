@@ -443,6 +443,17 @@ pub fn title_match(said: &str, title: &str) -> f32 {
     level(title).iter().map(one).fold(0.0, f32::max)
 }
 
+/// How much of the entry's own title the work's title has, from 0 to 1.
+fn back(said: &str, title: &str) -> f32 {
+    let own = title_in(said);
+    let title = level(title).join(" ");
+    if own.is_empty() { 1.0 } else { level(&own).iter().map(|o| text::coverage(&text::terms(o), &title)).fold(0.0, f32::max) }
+}
+/// Whether this is the title of the book or proceedings that the entry stands in.
+fn holder(said: &str, title: &str) -> bool {
+    text::terms(title).len() > 1 && [". In ", ". In: ", ", in ", "” In "].iter().filter_map(|m| said.split_once(m)).any(|(_, p)| squash(&level(p)[1]).contains(&squash(&level(title)[1])))
+}
+
 fn author_named(said: &str, w: &Work) -> bool {
     let said = fold(said);
     let words: Vec<&str> = said.split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '-').collect();
@@ -480,6 +491,9 @@ pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     if other(r, w) {
         return (State::Differs, format!("The identifier belongs to another work{}.", if by { " by one of these authors" } else { "" }));
     }
+    if back(&r.said, &w.title) < 0.6 && holder(&r.said, &w.title) {
+        return (State::Unsure, "The indexes have the book it is in, but not this chapter. Look for the chapter itself.".into());
+    }
     let mut state = State::Found;
     if t < 0.7 {
         state = State::Differs;
@@ -515,7 +529,19 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
         // The words of a title also turn up scattered over an entry by chance, and so does a publisher's
         // name. Without one of its authors, the title must stand where the entry has its own.
         let written = squash(&level(&title_in(&r.said))[1]).contains(&squash(&level(w.title.split(':').next().unwrap_or(""))[1]));
-        if t < 0.75 || (!by && (short || !written)) { 0.0 } else { t + if by { 1.0 } else { 0.0 } + if year { 0.3 } else { 0.0 } }
+        if t < 0.75 || (!by && (short || !written)) {
+            return 0.0;
+        }
+        // The same author may have written something with a similar or a shorter title. Then the
+        // entry's own title has more in it than the work's, or the year is another one.
+        let back = back(&r.said, &w.title);
+        let start = |s: &str| squash(&level(s.split([':', '?', '.']).next().unwrap_or(""))[1]);
+        let same = start(&title_in(&r.said)) == start(&w.title);
+        let enough = if year || w.year.is_none() || !YEAR.is_match(&r.said) { by || back >= 0.6 } else { same || back >= 0.85 };
+        if !enough {
+            return if holder(&r.said, &w.title) { 0.1 } else { 0.0 };
+        }
+        t + back + if by { 1.0 } else { 0.0 } + if year { 0.3 } else { 0.0 }
     };
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
@@ -619,6 +645,25 @@ mod tests {
             title_in("Gibson-Graham, J. K. (1996), The End of Capitalism (As We Knew It): A Feminist Critique. Oxford: Blackwell."),
             "The End of Capitalism (As We Knew It): A Feminist Critique"
         );
+    }
+    #[test]
+    fn the_same_authors_wrote_more_than_one_work() {
+        let r = entry("1", "Berridge, K. C. The debate over dopamine’s role in reward: the case for incentive salience. Psychopharmacology 191, 391–431 (2007).");
+        let older = work("What is the role of dopamine in reward: hedonic impact, reward learning, or incentive salience?", &["Berridge", "Robinson"], 1998);
+        let meant = work("The debate over dopamine's role in reward: the case for incentive salience", &["Berridge"], 2006);
+        assert!(pick(&r, std::slice::from_ref(&older)).is_none());
+        assert_eq!(pick(&r, &[older, meant.clone()]), Some(&meant));
+        let r = entry("2", "Fletcher, P. C. & Frith, C. D. Perceiving is believing: a Bayesian approach to explaining the positive symptoms of schizophrenia. Nature Rev. Neurosci. 10, 48–58 (2009).");
+        assert!(pick(&r, &[work("Positive Symptoms of Schizophrenia", &["Frith"], 1989)]).is_none());
+        // A later edition of the book is still the book.
+        let r = entry("3", "Schumpeter, J. (1942). Capitalism, Socialism and Democracy. Cambridge, MA: Harvard University Press.");
+        assert!(pick(&r, &[work("Capitalism, Socialism and Democracy", &["Schumpeter"], 2013)]).is_some());
+        let r = entry(
+            "4",
+            "Rickards, T., & De Cock, C. (1999). Sociological Paradigms and Organizational Creativity. In R. E. Purser & A. Montuori (Eds.), Social Creativity (Vol. 2, pp. 235-256). Cresskill: Hampton Press, Inc.",
+        );
+        let book = work("Social Creativity", &["Montuori"], 2020);
+        assert_eq!(judge(&r, pick(&r, std::slice::from_ref(&book)).unwrap()).0, State::Unsure);
     }
     #[test]
     fn a_publisher_is_no_title() {
