@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.draconitic-labs/colchis",
+  "title": "Colchis",
+  "description": "Web pages and PDFs as Markdown, search inside named sites, records from 44 public data sources.",
+  "version": "0.2.0",
+  "websiteUrl": "https://draconitic.com/colchis",
+  "repository": { "url": "https://github.com/draconitic-labs/colchis", "source": "github" },
+  "packages": []
+}

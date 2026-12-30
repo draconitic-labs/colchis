@@ -1,0 +1,6 @@
+{
+  "name": "colchis",
+  "owner": { "name": "Draconitic Labs", "url": "https://draconitic.com" },
+  "description": "Web pages, site search and 44 public data sources for Claude Code",
+  "plugins": [{ "name": "colchis", "source": "./plugin" }]
+}

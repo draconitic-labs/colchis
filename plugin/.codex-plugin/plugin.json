@@ -1,0 +1,18 @@
+{
+  "name": "colchis",
+  "version": "0.2.0",
+  "description": "Reads web pages and PDFs as Markdown, searches inside sites you name, and fetches typed records from 44 public data sources. Runs on your machine; no account or key.",
+  "author": { "name": "Draconitic Labs", "url": "https://draconitic.com" },
+  "homepage": "https://draconitic.com/colchis",
+  "repository": "https://github.com/draconitic-labs/colchis",
+  "license": "MIT",
+  "keywords": ["web", "search", "markdown", "pdf", "data", "mcp"],
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Colchis",
+    "shortDescription": "Web pages, site search and 44 public data sources",
+    "developerName": "Draconitic Labs",
+    "category": "Productivity",
+    "websiteURL": "https://draconitic.com/colchis"
+  }
+}

@@ -1,30 +1,143 @@
 name: Release
+# A version tag builds every package and publishes them. Run by hand, it only builds.
 on:
+  workflow_dispatch:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, label: linux-x86_64 }
-          - { os: macos-15, label: macos-arm64 }
+          - { os: ubuntu-24.04, label: linux-x86_64, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, label: linux-arm64, target: aarch64-unknown-linux-musl }
+          - { os: macos-15, label: macos-arm64, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, label: macos-x86_64, target: x86_64-apple-darwin }
+          - { os: windows-2025, label: windows-x86_64, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
-      - run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$GITHUB_REF_NAME"
-      - run: cargo test --locked
-      - run: cargo build --release --locked
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - if: github.ref_type == 'tag'
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$GITHUB_REF_NAME"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq musl-tools
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo test --release --locked --target ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
       - name: Package
+        run: |
+          mkdir out
+          cp target/${{ matrix.target }}/release/colchis* out/ 2>/dev/null || true
+          rm -f out/*.d out/*.pdb out/*.rlib
+          cp README.md LICENSE THIRD_PARTY_LICENSES.md DATA_SOURCES.md out/
+          tar -czf colchis-${{ matrix.label }}.tar.gz -C out $(ls out)
+          tar -tzf colchis-${{ matrix.label }}.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: build-${{ matrix.label }}
+          path: colchis-*.tar.gz
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { path: out, pattern: build-*, merge-multiple: true }
+      - run: python3 tools/package.py out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: packages, path: out }
+      - if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: |
+            out/*.tar.gz
+            out/wheels/*.whl
+            out/colchis.mcpb
+            out/colchis-npm.tgz
+      - if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          name="colchis-$GITHUB_REF_NAME-${{ matrix.label }}"
-          mkdir -p "$name"
-          cp target/release/colchis README.md LICENSE THIRD_PARTY_LICENSES.md DATA_SOURCES.md "$name/"
-          tar -czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --verify-tag || true
-          gh release upload "$GITHUB_REF_NAME" "$name.tar.gz" "$name.tar.gz.sha256" --clobber
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Colchis ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md out/*.tar.gz out/*.sha256 out/wheels/*.whl out/colchis.mcpb out/colchis-npm.tgz
+
+  container:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { path: out, pattern: build-linux-*, merge-multiple: true }
+      - run: |
+          mkdir -p out/docker/{amd64,arm64,data}
+          tar -xzf out/colchis-linux-x86_64.tar.gz -C out/docker/amd64 colchis
+          tar -xzf out/colchis-linux-arm64.tar.gz -C out/docker/arm64 colchis
+          echo "VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - if: github.ref_type == 'tag'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref_type == 'tag' }}
+          tags: |
+            ghcr.io/draconitic-labs/colchis:${{ env.VERSION }}
+            ghcr.io/draconitic-labs/colchis:latest
+
+  mcp-registry:
+    needs: container
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: packages, path: out }
+      - run: |
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.63/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
+          cp out/server.json .
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
+
+  pypi:
+    needs: package
+    if: github.ref_type == 'tag' && vars.PYPI == 'on'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: packages, path: out }
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1
+        with: { packages-dir: out/wheels }
+
+  npm:
+    needs: package
+    if: github.ref_type == 'tag' && vars.NPM == 'on'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: packages, path: out }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24, registry-url: "https://registry.npmjs.org" }
+      - run: npm publish out/colchis-npm.tgz --access public --provenance

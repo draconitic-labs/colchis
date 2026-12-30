@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "colchis": { "command": "sh", "args": ["./run.sh"], "cwd": "." }
+  }
+}
