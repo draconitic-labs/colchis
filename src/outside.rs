@@ -4,12 +4,13 @@
 //! without network or access to your files. Chromium runs in its own sandbox behind a filtering
 //! proxy.
 use crate::text;
+use regex::Regex;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 pub fn which(name: &str) -> Option<PathBuf> {
@@ -69,8 +70,13 @@ pub fn pdf_child() -> std::process::ExitCode {
 pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
     // Git for Windows brings another pdftotext, which cannot read from standard input. When the
     // installed one gives nothing, the reader inside Colchis gets its turn.
-    let found = which("pdftotext").and_then(|t| pdf_with(t, false, bytes.clone(), limit));
-    let own = || pdf_with(std::env::current_exe().ok()?, true, bytes, limit);
+    let found = which("pdftotext").and_then(|t| pdf_with(t, &["-q", "-enc", "UTF-8", "-", "-"], bytes.clone(), limit));
+    // Narrow columns get mixed up. The order in which the file was written is the better one then.
+    let found = match found {
+        Some(t) if mixed(&t) > 2 => which("pdftotext").and_then(|p| pdf_with(p, &["-q", "-raw", "-enc", "UTF-8", "-", "-"], bytes.clone(), limit)).filter(|r| mixed(r) * 4 < mixed(&t)).or(Some(t)),
+        other => other,
+    };
+    let own = || pdf_with(std::env::current_exe().ok()?, &["__pdf"], bytes, limit);
     let out = found.or_else(own).ok_or("The PDF could not be read; it may be damaged or encrypted.")?;
     let text = String::from_utf8_lossy(&out);
     let mut md = String::new();
@@ -86,9 +92,16 @@ pub fn pdf(bytes: Vec<u8>, limit: Duration) -> Result<String, String> {
     Ok(md.chars().filter(|c| !crate::html::invisible(*c)).collect())
 }
 
+/// How often an entry of a list of references starts in the middle of a line.
+fn mixed(text: &[u8]) -> usize {
+    static AT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\S ?\[\d{1,3}\] \p{Lu}(?:\.|\p{L}+ )").expect("built-in pattern"));
+    let text = String::from_utf8_lossy(text);
+    text.rfind("References").map_or(0, |i| AT.find_iter(&text[i..]).count())
+}
+
 /// Run one reader on a PDF, in the sandbox where there is one.
-fn pdf_with(tool: PathBuf, own: bool, bytes: Vec<u8>, limit: Duration) -> Option<Vec<u8>> {
-    let args = if own { vec!["__pdf"] } else { vec!["-q", "-enc", "UTF-8", "-", "-"] };
+fn pdf_with(tool: PathBuf, args: &[&str], bytes: Vec<u8>, limit: Duration) -> Option<Vec<u8>> {
+    let own = args == ["__pdf"];
     let plain = || {
         let mut c = match which("prlimit") {
             Some(p) => {
@@ -98,7 +111,7 @@ fn pdf_with(tool: PathBuf, own: bool, bytes: Vec<u8>, limit: Duration) -> Option
             }
             None => Command::new(&tool),
         };
-        c.args(&args);
+        c.args(args);
         c
     };
     // The sandbox is tried on nothing first. If it works here, the PDF is only ever read inside
@@ -273,6 +286,11 @@ pub fn rendered(url: &str, agent: &str, limit: Duration) -> Result<String, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn columns_mixed_up_in_a_list() {
+        let bad = "as [3] Smith says\nReferences\nX. Bouthillier, O. Breuleux, P.[8] R. H. Byrd, G. M. Chin\nO. Firat, I. Goodfellow, [9] C. Chelba, T. Mikolov\n[10] R. Good. A title, 2010.\n";
+        assert_eq!([mixed(bad.as_bytes()), mixed(b"[1] A. One\n[2] B. Two"), mixed(b"As [3] Smith says")], [2, 0, 0]);
+    }
     /// What the browser gets when a page asks for something on this machine or network.
     #[test]
     fn the_gate_refuses_private_places_and_odd_ports() {

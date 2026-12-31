@@ -15,7 +15,7 @@ format = "xml"
 items = "feed.entry"
 title = "{title}"
 link = "{id}"
-full = "https://arxiv.org/pdf/{id|last}"
+full = "https://arxiv.org/pdf{id|cut:http://arxiv.org/abs}"
 text = "{summary}"
 date = "{published}"
 fields = { authors = "author.*.name", category = "primary_category.@term", updated = "updated" }
@@ -33,7 +33,7 @@ format = "xml"
 items = "feed.entry"
 title = "{title}"
 link = "{id}"
-full = "https://arxiv.org/pdf/{id|last}"
+full = "https://arxiv.org/pdf{id|cut:http://arxiv.org/abs}"
 text = "{summary}"
 date = "{published}"
 fields = { authors = "author.*.name", category = "primary_category.@term" }
@@ -62,19 +62,19 @@ expect = "2412\\.06464"
 
 [[op]]
 id = "paper"
-about = "One preprint by its identifier."
-params.id = { about = "Identifier such as 2412.06464." }
-url = "https://export.arxiv.org/api/query?id_list={id}"
+about = "Preprints by their identifiers."
+params.number = { about = "Identifier such as 2412.06464, or several with commas between them." }
+url = "https://export.arxiv.org/api/query?id_list={number}&max_results={limit}"
 format = "xml"
 items = "feed.entry"
 title = "{title}"
-link = "https://arxiv.org/abs/{id|last}"
-full = "https://arxiv.org/pdf/{id|last}"
+link = "https://arxiv.org{id|cut:http://arxiv.org}"
+full = "https://arxiv.org/pdf{id|cut:http://arxiv.org/abs}"
 text = "{summary}"
 date = "{published}"
 fields = { authors = "author.*.name", category = "primary_category.@term", comment = "comment" }
-triggers = ["(?i)\\barxiv[: ]*(?P<id>\\d{4}\\.\\d{4,5})"]
+triggers = ["(?i)\\barxiv[: ]*(?P<number>\\d{4}\\.\\d{4,5})"]
 direct = true
 ttl_h = 168
-sample = { id = "1706.03762" }
+sample = { number = "1706.03762" }
 expect = "Attention Is All You Need"

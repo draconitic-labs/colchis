@@ -144,6 +144,20 @@ fn a_rate_limit_is_remembered() {
 }
 
 #[test]
+fn a_used_up_allowance_stops_only_what_draws_on_it() {
+    let (base, seen) = serve(vec![("/search", 429, "retry-after: 6000\r\n", vec![]), ("/one", 200, "", vec![])]);
+    let app = App::for_tests();
+    let (search, one) = (format!("{base}/search"), format!("{base}/one"));
+    for _ in 0..2 {
+        let mut req = Req::api(&search, 0, soon());
+        req.metered = true;
+        assert!(matches!(app.net.fetch(&req), Err(Refusal::Limited(who, 5999..=6000)) if who.starts_with("the search of ")));
+        assert!(app.net.fetch(&Req::api(&one, 0, soon())).is_ok());
+    }
+    assert_eq!(seen.lock().unwrap().len(), 3);
+}
+
+#[test]
 fn a_blocked_address_waits_as_long_as_the_service_asks() {
     let (base, seen) = serve(vec![("/a", 403, "", vec![])]);
     let app = App::for_tests();

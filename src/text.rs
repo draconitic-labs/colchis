@@ -465,12 +465,17 @@ pub fn even(page: &str) -> String {
         empty = 0;
         out.push(l);
     }
-    out.join("\n")
+    // Letters that a typeface draws as one are still two.
+    [("ﬀ", "ff"), ("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬃ", "ffi"), ("ﬄ", "ffl")].iter().fold(out.join("\n"), |s, (one, two)| s.replace(one, two))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn letters_drawn_as_one() {
+        assert_eq!(even("Dataﬂow, efﬁcient\nand oﬃcial"), "Dataflow, efficient\nand official");
+    }
     #[test]
     fn dashes_and_quotes_are_one_kind() {
         assert_eq!(words("The 2027–28 form isn’t open"), words("The 2027-28 form isn't open"));

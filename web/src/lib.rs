@@ -50,7 +50,7 @@ pub unsafe extern "C" fn references(at: *mut u8, len: usize) -> u64 {
         Id::Pmid(s) => json!(["pmid", s]),
         Id::Url(s) => json!(["url", s]),
     };
-    let out: Vec<Value> = all.iter().map(|r| json!({"label": r.label, "said": r.said, "full": r.full, "ids": r.ids.iter().map(id).collect::<Vec<_>>(), "title": cite::title_in(&r.said), "book": cite::book_in(&r.said), "indexes": cite::indexes(&r.said), "absent": [cite::absent(r).0.word(), cite::absent(r).1]})).collect();
+    let out: Vec<Value> = all.iter().map(|r| json!({"label": r.label, "said": r.said, "full": r.full, "ids": r.ids.iter().map(id).collect::<Vec<_>>(), "title": cite::title_in(&r.said), "starts": cite::starts(&cite::title_in(&r.said)), "page": cite::bare(&r.said), "book": cite::book_in(&r.said), "indexes": cite::indexes(&r.said), "absent": [cite::absent(r).0.word(), cite::absent(r).1]})).collect();
     REFS.set(all);
     output(json!(out).to_string())
 }

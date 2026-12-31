@@ -2,6 +2,7 @@
 //! in, plain judgement out; nothing here touches the network.
 use crate::text;
 use regex::Regex;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::LazyLock;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,7 +68,7 @@ macro_rules! re {
 re!(HEADING, r"(?i)^[#*\s]*(?:\d+\.?\s*|[ivx]+\.\s*)?(?:references(?: and notes| cited)?|bibliography|works cited|literature(?: cited)?|reference list|sources)[*:\s]*$");
 re!(
     AFTER,
-    r"(?i)^[#*\s]*(?:[A-Z]\.?\s+|\d+\.?\s+)?(?:(?:end|foot)?notes[*:\s]*|(?:appendix|appendices|supplementary|acknowledge?ments?|checklist|author contributions|about the authors?)\b[^.]{0,60})$"
+    r"(?i)^[#*\s]*(?:[A-Z]\.?\s+|\d+\.?\s+)?(?:(?:end|foot)?notes[*:\s]*|(?:appendix|appendices|supplementary|acknowledge?ments?|checklist|author contributions|about the authors?)\b[^.]{0,120})$"
 );
 re!(MARK, r"^\s*(?:\[(?P<a>\d{1,3}|[A-Za-z][\w+&’' .,-]{0,40}\d{2,4}[a-z]?)\]|\((?P<b>\d{1,3})\)|(?P<c>\d{1,3})\.|[-*•‣])(?:\s+(?P<rest>\S.*)|\s*)$");
 re!(ENTRY, r"(?m)^\s*@(\w+)\s*[{(]\s*([^,\s]*)\s*,");
@@ -76,21 +77,30 @@ re!(DOI, r#"(?i)\b10\.\d{4,9}/[^\s"<>{}|\\^`]+"#);
 re!(ARXIV, r"(?i)(?:\barxiv(?:\.org/(?:abs|pdf|html)/|[:.\s]\s*)|\bCoRR,?\s*abs/)(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})");
 re!(PMID, r"(?i)(?:\bpmid:?\s*|pubmed\.ncbi\.nlm\.nih\.gov/)(\d{4,9})");
 re!(URL, r#"(?i)\bhttps?://[^\s"<>\]}|\\^`]+"#);
+re!(BARE, r"(?:^|[\s(\[])((?:[a-z0-9-]+\.)+(?:com|org|net|edu|gov|io|ai|dev|de|uk|ca|fr|ch|nl|eu)/[^\s\])]*)[\s.,;)\]]*(?:[(\[]?(?i:accessed|retrieved|last|visited)\b.*)?$");
 re!(YEAR, r"\b(1[6-9]\d\d|20\d\d)[a-z]?\b");
 re!(QUOTE, r#"[“"]([^“”"]{25,400})[”"]"#);
 re!(
     NEW,
-    r"^\s*(?:(?:(?:de|du|da|di|del|della|dos|van|von|der|den|ter|ten|la|le|el|al)\s+){0,3}\p{Lu}[\p{L}’'-]+(?:\s(?:(?:de|du|da|di|van|von|der|den|la|le)\s+){0,3}\p{Lu}[\p{L}’'-]+)?,?\s+(?:\p{Lu}\.|\p{Lu}[\p{L}’'-]+|et al|and |& )|\p{Lu}\.\s?(?:\p{Lu}\.\s?)*\p{Lu}[\p{L}’'-]+)"
+    r"^\s*(?:(?:(?:de|du|da|di|del|della|dos|van|von|der|den|ter|ten|la|le|el|al)\s+){0,3}\p{Lu}[\p{L}’'-]+(?:\s(?:(?:de|du|da|di|van|von|der|den|la|le)\s+){0,3}\p{Lu}[\p{L}’'-]+)?,?\s+(?:\p{Lu}\.|\p{Lu}{1,3}[,:.]|\p{Lu}[\p{L}’'-]+|et al|and |& )|\p{Lu}\.\s?(?:\p{Lu}\.\s?)*\p{Lu}[\p{L}’'-]+)"
 );
 
 re!(BRITISH, r"([a-z]{2})is(ations?|e|ed|es|ing|ers?)\b");
 re!(COLOUR, r"([a-z]{2})our(s|al|ed|ing)?\b");
+const COUNTS: [&str; 9] = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+re!(COUNT, r"\b(?:two|three|four|five|six|seven|eight|nine|ten) ");
 re!(JOURNAL, r"(?i)\d\s?\(\d+(?:[-–/]\d+)?\)\s?[:,]|\b(?:journal|proceedings|proc\.|conference|trans\.|transactions|arxiv|workshop|symposium)");
+re!(BLANK, r"(?i)\barxiv[:.\s]\s*\d{4}\.x{3,5}\b");
+re!(GLUED, r"(\p{L}\p{Ll})\.(\p{Lu}\p{Ll})");
+re!(NAMED, r"^(?:(?:(?:de|du|van|von|der|den|la|le|da|di|dos)\s)*\p{Lu}[\p{L}’'-]*(?:\s\p{Lu}[\p{L}’'-]+)*\s\p{Lu}{1,4}(?:,?\s(?:and\s|&\s)?)?)+(?:,?\s?et al\.?)?:\s+(.+)$");
+re!(BARE_EDITION, r"(?i)^\d+(?:st|nd|rd|th) (?:edn?|edition)\b");
+re!(EDITION, r"(?i)(?:,”? in .*|[,.] \d+(?:st|nd|rd|th) (?:edn?|edition)\b.*)$");
+re!(PREPRINT, r"(?i)\b(?:arxiv|corr|preprint)\b");
 // "Barlow, H. in Sensory Communication (ed. Rosenblith, W.) 217–234"
-re!(CHAPTER, r"^(?:\p{Lu}[\p{L}’'-]+,?\s(?:\p{Lu}\.[\s-]?){1,4}(?:(?:,|&|and)\s+)?)+(?:et al\.\s+)?in \p{Lu}");
+re!(CHAPTER, r"^(?:(?:(?:von|van|de|der|den|la|le)\s)*\p{Lu}[\p{L}’'-]+,?\s(?:\p{Lu}\.[\s-]?){1,4}(?:(?:,|&|and)\s+)?)+(?:et al\.\s+)?in \p{Lu}");
 re!(
     GREY,
-    r"(?i)\b(?:thesis|dissertation|lecture notes|(?:technical|tech\.?|research) rep(?:ort|\.)|working paper|white paper|manuscript|unpublished|in preparation|personal communication|user(?:'s|’s)? (?:guide|manual)|press release)\b"
+    r"(?i)\b(?:thesis|dissertation|lecture notes|(?:technical|tech\.?|research|internal|annual) rep(?:ort|\.)|report \d{4}|working paper|white paper|manuscript|unpublished|in preparation|personal communication|user(?:'s|’s)? (?:guide|manual)|press release)\b"
 );
 
 /// Letters without their marks, in lower case, so that "Šidák" matches "Sidak".
@@ -121,7 +131,9 @@ fn level(s: &str) -> [String; 2] {
         s = s.replace(g, name);
     }
     let s = BRITISH.replace_all(&s, "${1}iz$2");
-    let s = COLOUR.replace_all(&s, "${1}or$2").replace(['‐', '‑'], "-");
+    let s = COLOUR.replace_all(&s, "${1}or$2");
+    // "over two centuries" and "over 2 centuries"
+    let s = COUNT.replace_all(&s, |c: &regex::Captures| COUNTS.iter().position(|w| *w == c[0].trim_end()).map_or(String::new(), |i| format!("{} ", i + 2))).replace(['‐', '‑'], "-");
     [s.replace('-', " "), s.replace('-', "")]
 }
 
@@ -162,10 +174,15 @@ pub fn ids(s: &str) -> Vec<Id> {
         }
     };
     for m in DOI.find_iter(s) {
-        let d = trim_id(m.as_str()).trim_end_matches("/full").trim_end_matches("/abstract").trim_end_matches(".pdf").to_lowercase();
+        // "10.1101/2023.03.16.23286914(24" runs on into the text.
+        let d = trim_id(m.as_str());
+        let d = if d.matches('(').count() > d.matches(')').count() { &d[..d.rfind('(').unwrap_or(d.len())] } else { d };
+        let d = d.trim_end_matches("/full").trim_end_matches("/abstract").trim_end_matches(".pdf").to_lowercase();
         match d.strip_prefix("10.48550/arxiv.") {
             Some(a) => add(Id::Arxiv(a.to_string())),
-            None => add(Id::Doi(d)),
+            // "10.1371/journal" is the first half of one that was cut in two.
+            None if d.split_once('/').is_some_and(|x| x.1.contains(|c: char| c.is_ascii_digit())) => add(Id::Doi(d)),
+            None => {}
         }
     }
     for c in ARXIV.captures_iter(s) {
@@ -174,8 +191,10 @@ pub fn ids(s: &str) -> Vec<Id> {
     for c in PMID.captures_iter(s) {
         add(Id::Pmid(c[1].to_string()));
     }
-    for m in URL.find_iter(s) {
-        let u = trim_id(m.as_str());
+    // Two addresses may stand together without a space. One in another's path or query is part of it.
+    let apart = |u: &'_ str| u.char_indices().skip(9).map(|x| x.0).find(|i| (u[*i..].starts_with("http://") || u[*i..].starts_with("https://")) && !u[..*i].ends_with(['/', '=', ':', '?']));
+    for u in URL.find_iter(s).map(|m| m.as_str()).flat_map(|u| apart(u).map_or(vec![u], |i| vec![&u[..i], &u[i..]])) {
+        let u = trim_id(u);
         // A line break can cut an address short of a usable host.
         let host = u.split('/').nth(2).unwrap_or("");
         if ids_in_address(u) || !host.trim_end_matches('.').contains('.') {
@@ -185,6 +204,10 @@ pub fn ids(s: &str) -> Vec<Id> {
     }
     out
 }
+/// An address without "https://" at the end of an entry. Elsewhere it may be the journal's.
+pub fn bare(said: &str) -> Option<String> {
+    BARE.captures(said).map(|c| format!("https://{}", trim_id(&c[1]))).filter(|u| !ids_in_address(u))
+}
 fn ids_in_address(u: &str) -> bool {
     DOI.is_match(u) || ARXIV.is_match(u) || PMID.is_match(u)
 }
@@ -193,8 +216,38 @@ fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn entry(label: &str, raw: &str) -> Ref {
-    // A hyphen at a line's end joins the halves of a word; an address broken there is mended too.
+/// Letters whose marks a PDF gives as signs of their own, before or after them: "G¨odel", "O¨ ckinger".
+fn marks(s: &str) -> String {
+    let vowel = |c: char| "aeiouyAEIOUY".contains(c);
+    let all: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while let Some(&c) = all.get(i) {
+        i += 1;
+        let Some(mark) = [('¨', '\u{308}'), ('´', '\u{301}'), ('ˆ', '\u{302}'), ('˜', '\u{303}'), ('ˇ', '\u{30c}')].iter().find(|m| m.0 == c).map(|m| m.1) else {
+            out.push(c);
+            continue;
+        };
+        let (last, next) = (out.chars().last().unwrap_or(' '), all.get(i).copied().unwrap_or(' '));
+        if vowel(last) || (last.is_alphabetic() && (c == 'ˇ' || !vowel(next))) {
+            out.push(mark);
+            // The gap after a capital is the PDF's too.
+            if last.is_uppercase() && next == ' ' && all.get(i + 1).is_some_and(|c| c.is_lowercase()) {
+                i += 1;
+            }
+        } else if vowel(next) {
+            out.extend([next, mark]);
+            i += 1;
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Lines put together. A hyphen at a line's end joins the halves of a word; an address broken there
+/// is mended too.
+fn mend(raw: &str) -> String {
     let mut said = String::new();
     for l in raw.lines().map(str::trim) {
         let word = said.rsplit(' ').next().unwrap_or("");
@@ -202,14 +255,25 @@ fn entry(label: &str, raw: &str) -> Ref {
         if said.ends_with('-') && l.starts_with(|c: char| c.is_lowercase()) && !broken {
             said.pop();
         } else {
-            let cut = broken && said.ends_with(['/', '-', '_', '.']) && l.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit());
+            // "…/01/31/chatg" and "pt-we-must-teach-students" are one address, "…/01/31" and "accessed 2 May" are not.
+            let next = l.split(' ').next().unwrap_or("").trim_end_matches(['.', ',', ';']);
+            let cut = broken
+                && l.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+                && (said.ends_with(['/', '-', '_'])
+                    || (said.ends_with('.')
+                        && (next.contains(['.', '/', '-']) || matches!(next, "html" | "htm" | "pdf" | "php") || (next.contains(|c: char| c.is_ascii_digit()) && !YEAR.is_match(next))))
+                    || (word.contains("://") && next.contains(['-', '/', '_', '.'])));
             if !cut && !said.is_empty() {
                 said.push(' ');
             }
         }
         said += l;
     }
-    let said: String = one_line(&said).chars().take(900).collect();
+    marks(&one_line(&said))
+}
+
+fn entry(label: &str, raw: &str) -> Ref {
+    let said: String = mend(raw).chars().take(900).collect();
     let bare = URL.replace_all(&said, " ");
     let full = text::words(&DOI.replace_all(&bare, " ")).iter().filter(|w| w.chars().any(char::is_alphabetic)).count() >= 6;
     Ref { label: label.to_string(), ids: ids(&said), full, said, ..Default::default() }
@@ -230,7 +294,7 @@ fn bibtex(s: &str) -> Vec<Ref> {
             x.captures(body).map(|c| c[1].replace(['{', '}', '"'], "").replace("\\&", "&").replace("~", " ")).map(|v| one_line(&v)).unwrap_or_default()
         };
         let place = [field("journal"), field("booktitle"), field("publisher")].into_iter().find(|v| !v.is_empty()).unwrap_or_default();
-        let mut parts = vec![field("author").replace(" and ", ", "), field("title"), place, field("year")];
+        let mut parts = vec![field("author").replace(" and others", " et al").replace(" and ", ", "), field("title"), place, field("year")];
         parts.extend(
             [("doi", "doi:"), ("eprint", "arXiv:"), ("url", "")]
                 .iter()
@@ -270,24 +334,33 @@ fn list(s: &str) -> Vec<Ref> {
             !end
         })
         .collect();
-    let marks = lines.iter().filter(|l| MARK.is_match(l)).count();
+    // Marks that only turn up further down are those of another list, in an appendix.
+    let led = lines.iter().filter(|l| !l.trim().is_empty()).take(8).any(|l| MARK.is_match(l));
+    let marks = if led { lines.iter().filter(|l| MARK.is_match(l)).count() } else { 0 };
+    let numbers: Vec<(usize, u32)> = lines.iter().enumerate().filter_map(|(i, l)| Some((i, MARK.captures(l).as_ref().and_then(number)?))).collect();
+    // A PDF may give a column's numbers first and its entries after them. "25. 26. 27." goes on.
+    let goes_on = |i: usize| numbers.iter().position(|n| n.0 == i).is_some_and(|k| numbers.len() > k + 2 && (1..3).all(|j| numbers[k + j].1 == numbers[k].1 + j as u32));
+    let mut ahead: VecDeque<String> = VecDeque::new();
     let mut out: Vec<(String, String)> = vec![];
     let mut empty_before = true;
     let mut last = None;
-    for l in lines {
+    for (i, l) in lines.into_iter().enumerate() {
         if l.trim().is_empty() {
             empty_before = true;
             continue;
         }
-        // Page breaks and page numbers fall in the middle of entries.
-        if l.starts_with("## Page ") || l.trim().chars().all(|c| c.is_ascii_digit()) {
+        let was = out.last().map(|e| e.1.as_str()).unwrap_or("");
+        let new = NEW.is_match(l) && !l.starts_with("In ");
+        // Page breaks and page numbers fall in the middle of entries. A number is also what is left
+        // of an address that the line above cuts short.
+        let cut = was.split_whitespace().next_back().is_some_and(|w| w.contains("10.") && w.ends_with(['/', '.', '-']));
+        if l.starts_with("## Page ") || (!cut && l.chars().all(|c| c.is_ascii_digit() || c == '/' || c == ' ')) {
             continue;
         }
-        let was = out.last().map(|e| e.1.as_str()).unwrap_or("");
         let done = (YEAR.is_match(was) || !ids(was).is_empty()) && was.trim_end().ends_with(['.', ')', ']', '/']) | was.trim_end().ends_with(|c: char| c.is_ascii_digit());
         // Numbers rise by one. Any other number at the start of a line belongs to the entry itself.
         let mark = MARK.captures(l).filter(|c| match number(c) {
-            Some(n) => last.is_none_or(|p| n > p && n < p + 3),
+            Some(n) => last.is_none_or(|p| n > p && (n < p + 3 || goes_on(i))),
             None => true,
         });
         if let Some(n) = mark.as_ref().and_then(number) {
@@ -296,13 +369,27 @@ fn list(s: &str) -> Vec<Ref> {
         match mark {
             Some(c) if marks > 1 => {
                 let label = ["a", "b", "c"].iter().find_map(|k| c.name(k)).map_or("", |m| m.as_str());
-                out.push((label.to_string(), c.name("rest").map_or("", |m| m.as_str()).to_string()));
+                if let Some(e) = out.pop_if(|e| e.1.is_empty()) {
+                    ahead.push_back(e.0);
+                }
+                let rest = c.name("rest").map_or("", |m| m.as_str());
+                if !rest.is_empty() {
+                    ahead.clear();
+                }
+                out.push((label.to_string(), rest.to_string()));
             }
+            _ if !ahead.is_empty() && was.is_empty() => {
+                if let (Some(e), Some(first)) = (out.last_mut(), ahead.pop_front()) {
+                    ahead.push_back(std::mem::replace(&mut e.0, first));
+                    e.1 = l.to_string();
+                }
+            }
+            _ if !ahead.is_empty() && done && new => out.push((ahead.pop_front().unwrap_or_default(), l.to_string())),
             _ if marks > 1 => match out.last_mut() {
                 Some(e) if e.1.len() < 900 => e.1 += &format!("\n{l}"),
                 _ => {}
             },
-            _ if out.is_empty() || (empty_before && (done || NEW.is_match(l))) || (done && NEW.is_match(l)) => out.push((String::new(), l.trim().to_string())),
+            _ if out.is_empty() || (empty_before && (done || new)) || (done && new) => out.push((String::new(), l.trim().to_string())),
             _ => {
                 if let Some(e) = out.last_mut().filter(|e| e.1.len() < 900) {
                     e.1 += &format!("\n{l}");
@@ -319,9 +406,35 @@ fn at_in(p: &str, id: &Id) -> usize {
     p.to_ascii_lowercase().find(&k.to_ascii_lowercase()).unwrap_or(0)
 }
 
+/// The text without the lines that a paper repeats on every page, and its own address if they hold it.
+fn pages(s: &str) -> (String, Vec<String>) {
+    // Only the page number and the like may differ from page to page, never the address: a list may
+    // give each DOI on a line of its own.
+    let plain = |l: &str| format!("{:?} {}", ids(l), DOI.replace_all(l.trim(), "").chars().map(|c| if c.is_ascii_digit() { '#' } else { c }).collect::<String>());
+    let lines: Vec<&str> = s.lines().collect();
+    // They stand alone, between empty lines.
+    let empty = |i: usize| lines.get(i).is_none_or(|l| l.trim().is_empty());
+    let alone = |i: usize| (i == 0 || empty(i - 1)) && empty(i + 1) && !MARK.is_match(lines[i]) && lines[i].chars().filter(|c| c.is_alphabetic()).count() > 9;
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for (_, l) in lines.iter().enumerate().filter(|(i, l)| alone(*i) || DOI.is_match(l)) {
+        *seen.entry(plain(l)).or_default() += 1;
+    }
+    let mut own = vec![];
+    let kept = lines.iter().enumerate().filter(|(i, l)| {
+        let again = (alone(*i) || DOI.is_match(l)) && seen.get(&plain(l)).is_some_and(|n| *n > 2);
+        if again {
+            own.extend(ids(l).into_iter().filter_map(|i| if let Id::Doi(d) = i { Some(d) } else { None }));
+        }
+        !again
+    });
+    let kept = kept.map(|l| *l.1).collect::<Vec<_>>().join("\n") + "\n";
+    own.dedup();
+    (kept, own)
+}
+
 /// Every reference in a text: the entries of its list, then the links and identifiers in its body.
 pub fn references(s: &str) -> Vec<Ref> {
-    let s = s.replace("\r\n", "\n");
+    let (s, own) = pages(&s.replace("\r\n", "\n"));
     if ENTRY.is_match(&s) {
         return bibtex(&s);
     }
@@ -352,8 +465,13 @@ pub fn references(s: &str) -> Vec<Ref> {
         }
     }
     let blocks = body.split("\n\n").flat_map(|p| if p.lines().filter(|l| MARK.is_match(l)).count() > 1 { p.lines().collect() } else { vec![p] });
-    for (place, p) in blocks.map(one_line).enumerate() {
-        let here: Vec<(Id, usize)> = ids(&p).into_iter().map(|id| (at_in(&p, &id), id)).map(|(at, id)| (id, at)).collect();
+    for (place, p) in blocks.map(mend).enumerate() {
+        let here: Vec<(Id, usize)> = ids(&p)
+            .into_iter()
+            .filter(|i| !matches!(i, Id::Doi(d) if own.iter().any(|o| d.strip_prefix(o.as_str()).is_some_and(|x| x.is_empty() || x.starts_with(['.', '/'])))))
+            .map(|id| (at_in(&p, &id), id))
+            .map(|(at, id)| (id, at))
+            .collect();
         // A quotation belongs to the source closest to it, on either side.
         let quotes: Vec<(String, usize)> = QUOTE
             .captures_iter(&p)
@@ -380,7 +498,9 @@ pub fn references(s: &str) -> Vec<Ref> {
 
 /// The part of an entry that is most likely its title, for an index that searches titles only.
 pub fn title_in(said: &str) -> String {
-    let t = title_words(said);
+    // "Lönnstedt I, Speed T: Replicated microarray data"
+    let t = title_words(NAMED.captures(said).and_then(|c| c.get(1)).map_or(said, |m| m.as_str()));
+    let t = EDITION.replace(&t, "").into_owned();
     // "The Organization of Behaviour (Wiley, New York, 1949)", "Positions (A": the bracket is no part of it.
     match t.find(" (").filter(|i| *i > 3 && (!t[*i..].contains(')') || YEAR.is_match(&t[*i..]) || t[*i..].contains(" ed"))) {
         Some(i) => t[..i].to_string(),
@@ -398,13 +518,18 @@ pub fn book_in(said: &str) -> String {
     }
 }
 fn title_words(said: &str) -> String {
-    if let Some(c) = QUOTE.captures(said).or_else(|| re_find(r"[“‘]([^“”]{15,300})[”’]", said)) {
+    let ordinary = |w: &str| w.len() > 3 && w.chars().all(|c| c.is_lowercase() || c == '-' || c == ',') && !matches!(w.trim_end_matches(','), "editors" | "eds" | "with" | "others");
+    // Names come before a title, and they hold no ordinary word.
+    let first = |at: usize, s: &str| !s[..at].split_whitespace().any(ordinary);
+    if let Some(c) = QUOTE.captures(said).or_else(|| re_find(r"[“‘]([^“”]{15,300})[”’]", said)).filter(|c| first(c.get(0).map_or(0, |m| m.start()), said)) {
         return c[1].trim_end_matches([',', '.']).to_string();
     }
     let s = DOI.replace_all(said, " ").into_owned();
     let s = URL.replace_all(&s, " ").into_owned();
+    // "and Andrew Y. Ng.Dynamic pooling" lacks a space.
+    let s = GLUED.replace_all(&s, "$1. $2").into_owned();
     // "Surname, A. B. (2017). Title. Journal": what follows the year.
-    if let Some(m) = Regex::new(r"\(\s*(?:1[6-9]|20)\d\d[a-z]?[^)]{0,20}\)[.,:]?\s+").expect("built-in pattern").find(&s).filter(|m| m.end() < s.len() / 2 + 200) {
+    if let Some(m) = Regex::new(r"\(\s*(?:1[6-9]|20)\d\d[a-z]?[^)]{0,20}\)[.,:]?\s+").expect("built-in pattern").find(&s).filter(|m| first(m.start(), &s)) {
         let t = s[m.end()..].split(". ").next().unwrap_or("").trim();
         if t.split_whitespace().count() > 1 {
             return t.trim_end_matches('.').to_string();
@@ -412,8 +537,8 @@ fn title_words(said: &str) -> String {
     }
     // "A. Surname and B. Surname. Title. In Proceedings": the first sentence that holds an ordinary
     // word, since names have none.
-    let parts = || s.split(". ").flat_map(|p| p.split("? ")).map(str::trim).filter(|p| p.split_whitespace().count() > 1 && !p.starts_with("In "));
-    let ordinary = |w: &str| w.len() > 3 && w.chars().all(|c| c.is_lowercase() || c == '-' || c == ',') && !matches!(w.trim_end_matches(','), "editors" | "eds" | "with");
+    let parts =
+        || s.split(". ").flat_map(|p| p.split("? ")).map(str::trim).filter(|p| p.split_whitespace().count() > 1 && !p.starts_with(['[', '(']) && !p.starts_with("In ") && !BARE_EDITION.is_match(p));
     if let Some(t) = parts().find(|p| p.split_whitespace().any(ordinary)) {
         return t.trim_end_matches(['.', ',']).to_string();
     }
@@ -423,7 +548,7 @@ fn title_words(said: &str) -> String {
         let p = p.split(" (").next().unwrap_or("");
         YEAR.is_match(p) || ["Press", "University", "Springer", "Wiley", "Association for", "Society", "IEEE"].iter().any(|w| p.contains(w))
     };
-    parts().max_by_key(|p| (!publisher(p), plain(p))).unwrap_or("").to_string()
+    parts().max_by_key(|p| (!publisher(p), plain(p.split(" (").next().unwrap_or("")))).unwrap_or("").to_string()
 }
 fn re_find<'a>(x: &str, s: &'a str) -> Option<regex::Captures<'a>> {
     Regex::new(x).expect("built-in pattern").captures(s)
@@ -437,7 +562,14 @@ pub fn title_match(said: &str, title: &str) -> f32 {
         let all = text::coverage(&text::terms(title), &said);
         let head = title.split([':', '?']).next().unwrap_or("");
         let t = text::terms(head);
-        let short = if t.len() >= 3 { text::coverage(&t, &said) } else { 0.0 };
+        let whole = head.split_whitespace().count() > 3 && squash(&said).contains(&squash(head));
+        let short = if whole {
+            1.0
+        } else if t.len() >= 3 {
+            text::coverage(&t, &said)
+        } else {
+            0.0
+        };
         // Stop words alone ("It", "Us") leave nothing to weigh.
         let same = squash(&said).contains(&squash(title)) && !title.is_empty();
         if same { 1.0 } else { all.max(short) }
@@ -468,6 +600,60 @@ fn author_named(said: &str, w: &Work) -> bool {
     })
 }
 
+/// How many authors the entry names, and those of them that the work does not have.
+fn strangers(said: &str, w: &Work) -> (usize, Vec<String>) {
+    // The names are what stands before the title.
+    let start: String = squash(&level(&w.title)[1]).chars().take(16).collect();
+    let Some(at) = said.char_indices().map(|x| x.0).filter(|i| !said[..*i].ends_with(char::is_alphanumeric)).find(|i| squash(&level(&said[*i..])[1]).starts_with(&start)) else { return (0, vec![]) };
+    if w.authors.len() < 2 || start.len() < 4 {
+        return (0, vec![]);
+    }
+    let at = said.find(&title_in(said)).filter(|i| *i > 0).map_or(at, |i| i.min(at));
+    let initial = |t: &str| t.split(['.', '-']).all(|p| p.chars().count() < 3 && p.chars().all(char::is_uppercase));
+    // An ordinary word means that this is no list of names.
+    if said[..at].split(|c: char| !c.is_alphanumeric()).any(|t| t.len() > 3 && t.chars().all(char::is_lowercase) && !matches!(t, "others" | "editors" | "with")) {
+        return (0, vec![]);
+    }
+    let mut names = vec![];
+    let mut alone = 0;
+    let head = said[..at].replace(" and ", ",").replace(['&', ';'], ",");
+    for part in head.split(',') {
+        let all: Vec<&str> = part
+            .split_whitespace()
+            .filter(|t| {
+                t.chars().any(char::is_alphabetic)
+                    && !t.contains(['?', '\u{fffd}'])
+                    && !matches!(t.trim_matches(['.', '(', ')']), "et" | "al" | "Jr" | "Sr" | "II" | "III" | "eds" | "ed" | "editors" | "others")
+            })
+            .collect();
+        let long: Vec<&str> = all.iter().copied().filter(|t| !initial(t)).collect();
+        if all.is_empty() {
+        } else if long.is_empty() {
+            alone += 1;
+        } else {
+            names.push((long, all.len()));
+        }
+    }
+    // "Agrawal, L. A., Tan, S." has initials on their own; "Hao Jiang, Bo Pang" has whole names.
+    // "Agrawal, Lakshya, Tan, Shangyin" looks like four people, so it is not judged.
+    if alone * 3 < names.len() && names.first().is_none_or(|n| n.1 < 2) {
+        return (0, vec![]);
+    }
+    let real = level(&w.authors.join(" ")).join(" ");
+    let (words, run) = (real.split(|c: char| !c.is_alphanumeric()).filter(|x| x.len() > 1).collect::<Vec<_>>(), squash(&real));
+    let known = |n: &[&str]| {
+        n.iter().flat_map(|t| level(t)).any(|t| t.split(|c: char| !c.is_alphanumeric()).any(|t| t.len() > 1 && (words.contains(&t) || (t.len() > 4 && words.iter().any(|w| text::near(w, t))))))
+            || run.contains(&squash(&level(&n.join(" "))[1]))
+    };
+    (names.len(), names.iter().filter(|n| n.0.iter().any(|t| t.starts_with(char::is_uppercase)) && !known(&n.0)).map(|n| n.0.last().unwrap_or(&"").trim_matches(['.', '(', ')']).to_string()).collect())
+}
+
+/// Whether two DOIs are one, when a PDF has dropped a hyphen or put more behind it.
+pub fn same_doi(given: &str, link: &str) -> bool {
+    let (a, b) = (squash(given), squash(link.trim_start_matches("https://doi.org/")));
+    b.len() > 8 && (a.starts_with(&b) || (a.len() > 12 && b.starts_with(&a)))
+}
+
 /// Whether an identifier led to a work other than the one the text describes.
 pub fn other(r: &Ref, w: &Work) -> bool {
     r.full && title_match(&r.said, &w.title) < 0.45
@@ -476,7 +662,8 @@ pub fn other(r: &Ref, w: &Work) -> bool {
 /// Compare what a text says about a work with the work itself.
 pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     if let Some((kind, date, doi)) = w.notices.iter().find(|n| matches!(n.0.as_str(), "retraction" | "withdrawal" | "removal")) {
-        return (State::Retracted, format!("{} {date}, see https://doi.org/{doi}", if kind == "retraction" { "Retracted" } else { "Withdrawn" }));
+        let what = if kind == "retraction" { "retracted" } else { "withdrawn" };
+        return (State::Retracted, if doi.is_empty() { format!("The index marks it as {what}.") } else { format!("{}{} {date}, see https://doi.org/{doi}", what[..1].to_uppercase(), &what[1..]) });
     }
     if fold(&w.title).starts_with("retracted") || fold(&w.title).starts_with("withdrawn") {
         return (State::Retracted, "The publisher marks it as retracted.".into());
@@ -500,13 +687,33 @@ pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     if t < 0.7 {
         state = State::Differs;
         notes.push("The title is different.".into());
+    } else if back(&r.said, &w.title) < 0.8 && level(&w.title).iter().all(|x| text::coverage(&text::terms(x), &level(&r.said).join(" ")) < 0.7) {
+        // Each has words that the other lacks: the same beginning, and then something else.
+        notes.push("The title goes on differently in the index.".into());
     }
     if !by && !w.authors.is_empty() {
         state = State::Differs;
         notes.push(format!("The authors are {}.", names(&w.authors)));
     }
+    if w.authors.is_empty() {
+        notes.push("The index names no authors to compare.".into());
+    }
     let years: Vec<i32> = YEAR.captures_iter(&URL.replace_all(&DOI.replace_all(&r.said, " "), " ")).filter_map(|c| c[1].parse().ok()).collect();
-    if let Some(y) = w.year.filter(|y| !years.is_empty() && years.iter().all(|s| (s - y).abs() > 1)) {
+    let dated = w.year.filter(|y| !years.is_empty() && years.iter().all(|s| (s - y).abs() > 1));
+    let (named, lacking) = strangers(&r.said, w);
+    if by && !lacking.is_empty() {
+        // One name may be a slip in the index. Half of them are not, nor is one with another year.
+        if (lacking.len() > 1 || dated.is_some()) && lacking.len() * 2 >= named {
+            state = State::Differs;
+        }
+        let real = w.authors.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+        notes.push(format!("Not among its authors: {}. The index has {real}{}.", lacking.join(", "), if w.authors.len() > 6 { " and others" } else { "" }));
+    }
+    if BLANK.is_match(&r.said) {
+        state = State::Differs;
+        notes.push("Its arXiv number is not filled in.".into());
+    }
+    if let Some(y) = dated {
         notes.push(format!("The index dates it {y}."));
     }
     (state, notes.join(" "))
@@ -521,6 +728,16 @@ pub fn names(a: &[String]) -> String {
     }
 }
 
+/// A title to look up, and its first words, in case the entry or the index has the rest differently.
+pub fn starts(title: &str) -> Vec<String> {
+    let words: Vec<&str> = title.split_whitespace().collect();
+    let mut out = vec![title.to_string()];
+    if words.len() > 7 {
+        out.push(words[..6].join(" ").trim_end_matches(|c: char| !c.is_alphanumeric()).to_string());
+    }
+    out
+}
+
 /// The work an entry without an identifier most likely means, if any of these is it.
 pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
     let score = |w: &Work| {
@@ -528,6 +745,8 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
         let short = text::terms(&w.title).len() < 3;
         let by = author_named(&r.said, w);
         let year = w.year.is_some_and(|y| r.said.contains(&y.to_string()));
+        // Online in one year and in print the next is common.
+        let beside = w.year.is_some_and(|y| [y - 1, y + 1].iter().any(|y| r.said.contains(&y.to_string())));
         // The words of a title also turn up scattered over an entry by chance, and so does a publisher's
         // name. Without one of its authors, the title must stand where the entry has its own.
         let written = squash(&level(&title_in(&r.said))[1]).contains(&squash(&level(w.title.split(':').next().unwrap_or(""))[1]));
@@ -539,7 +758,7 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
         let back = back(&r.said, &w.title);
         let start = |s: &str| squash(&level(s.split([':', '?', '.']).next().unwrap_or(""))[1]);
         let same = start(&title_in(&r.said)) == start(&w.title);
-        let enough = if year || w.year.is_none() || !YEAR.is_match(&r.said) { by || back >= 0.6 } else { same || back >= 0.85 };
+        let enough = if year || w.year.is_none() || !YEAR.is_match(&r.said) { by || back >= 0.6 } else { same || back >= if beside { 0.75 } else { 0.85 } };
         if !enough {
             return if holder(&r.said, &w.title) { 0.1 } else { 0.0 };
         }
@@ -547,14 +766,12 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
     };
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
-
-/// The indexes that could have an entry without an identifier, in the order to ask them. OpenAlex
-/// comes last because it allows an address about a hundred searches a day.
+/// The indexes that could have an entry without an identifier, in the order to ask them. "titles" is
+/// OpenAlex's list, free of charge; "openalex" is its search, of which there are a hundred a day.
 pub fn indexes(said: &str) -> Vec<&'static str> {
-    let old = YEAR.captures_iter(said).filter_map(|c| c[1].parse::<i32>().ok()).max().is_some_and(|y| y < 1991);
-    let mut out = vec!["crossref"];
-    out.extend((!old).then_some("arxiv"));
+    let mut out = vec!["crossref", "titles"];
     out.extend((!JOURNAL.is_match(said)).then_some("books"));
+    out.extend(PREPRINT.is_match(said).then_some("arxiv"));
     out.push("openalex");
     out
 }
@@ -565,6 +782,8 @@ pub fn absent(r: &Ref) -> (State, &'static str) {
         (State::Unsure, "The entry gives no title for the chapter, so there is nothing to look up.")
     } else if GREY.is_match(&r.said) {
         (State::Unsure, "Not in the indexes, which hold few theses, reports and notes. Look for the work itself.")
+    } else if BLANK.is_match(&r.said) {
+        (State::Missing, "Its arXiv number is not filled in, and no index has a work with this title and these authors.")
     } else {
         (State::Missing, "No index has a work with this title and these authors.")
     }
@@ -613,6 +832,8 @@ mod tests {
         let r = references("@article{he2016,\n  title={Deep {R}esidual Learning},\n  author={He, Kaiming and Zhang, Xiangyu},\n  year={2016},\n  doi={10.1109/CVPR.2016.90}\n}\n");
         assert_eq!((r[0].label.as_str(), &r[0].ids[0]), ("he2016", &Id::Doi("10.1109/cvpr.2016.90".into())));
         assert!(r[0].said.contains("Deep Residual Learning"), "{}", r[0].said);
+        let r = references("@article{x,\n  author = {M. L. Goniewicz and J. Knysak and others},\n  title = {Levels of selected carcinogens and toxicants in vapour},\n  year = {2014},\n}\n");
+        assert_eq!(title_in(&r[0].said), "Levels of selected carcinogens and toxicants in vapour");
         let r = references("The page says \"the quick brown fox jumps over it\" ([source](https://e.com/a_(b))).");
         assert_eq!(r[0].ids, [Id::Url("https://e.com/a_(b)".into())]);
         let q = "the quick brown fox jumps over it";
@@ -679,15 +900,143 @@ mod tests {
         assert_eq!(judge(&r, pick(&r, std::slice::from_ref(&book)).unwrap()).0, State::Unsure);
     }
     #[test]
+    fn a_title_changed_at_its_end_is_noted() {
+        let r = references(
+            "References\n[1] T. Priebe and S. Markus. Business information modeling: A methodology for data-intensive strategic thinking in games. In 2015 IEEE International Conference on Big Data, 2015.",
+        );
+        let w = work("Business information modeling: A methodology for data-intensive projects, data science and big data governance", &["Priebe", "Markus"], 2015);
+        assert_eq!(judge(&r[0], &w), (State::Found, "The title goes on differently in the index.".into()));
+        let w = work("Business information modeling: A methodology for data-intensive strategic thinking in games", &["Priebe", "Markus"], 2015);
+        assert_eq!(judge(&r[0], &w), (State::Found, String::new()));
+    }
+    #[test]
+    fn a_paper_with_its_own_address_on_every_page() {
+        let foot = "PLOS ONE | https://doi.org/10.1371/journal.pone.0185809 October 18, 2017\n\n18 / 21\n\n";
+        let s = format!(
+            "Citation: Hallmann CA (2017) More than 75 percent. https://doi.org/10.1371/journal.\npone.0185809\n\n{foot}Fig 1. Traps. https://doi.org/10.1371/journal.pone.0185809.g001\n\n{foot}References\n1.\n\nO¨ ckinger E, Smith HG. Semi-natural grasslands as population sources for insects. J Appl Ecol. 2007; 44(1):50–59.\n\n{foot}2.\n\nBrown VK. Insect herbivores and plant succession. Oikos. 1985; 44:17–22. https://doi.org/10.2307/\n3544037\n"
+        );
+        let r = references(&s);
+        assert_eq!(r.len(), 2, "{r:#?}");
+        assert!(r[0].said.starts_with("O\u{308}ckinger E, Smith") && r[0].ids.is_empty(), "{r:#?}");
+        assert_eq!(title_in(&r[0].said), "Semi-natural grasslands as population sources for insects");
+        assert_eq!(r[1].ids, [Id::Doi("10.2307/3544037".into())]);
+        let each = |n: usize| format!("[{n}] Ann Lee. 2019. A study of the number {n} in lists. In Proc. KDD.\n\nhttps://doi.org/10.1145/3292500.333070{n}\n\n");
+        let r = references(&format!("References\n{}", (1..7).map(each).collect::<String>()));
+        assert!(r.len() == 6 && r.iter().all(|r| r.ids.len() == 1), "{r:#?}");
+        assert_eq!([marks("G¨odel, Mu¨ller, Rad´o, Sˇida´k"), marks("Jose´ de")], ["Go\u{308}del, Mu\u{308}ller, Rado\u{301}, S\u{30c}ida\u{301}k".to_string(), "Jose\u{301} de".into()]);
+    }
+    #[test]
+    fn a_list_without_marks_before_an_appendix_with_bullets() {
+        let one = |n: usize| {
+            format!(
+                "Jason Yosinski, Jeff Clune, and Hod Lipson. 2014. How transferable are features in {}. In Advances in Neural Information Processing Systems.\n\n",
+                "networks of many layers ".repeat(n + 1).trim()
+            )
+        };
+        let s = format!("Body.\n\nReferences\n{}Appendix\n• 80% of the time: replace the word.\n• 10% of the time: keep it, as in 2015 and before that too.\n", (0..9).map(one).collect::<String>());
+        assert_eq!(references(&s).len(), 9);
+        let broken = references(
+            "References\n[1] Rigolino, R. With ChatGPT, we are all editors now. Inside Higher Ed. https://www.insidehighered.com/2023/01/31/chatg\npt-we-must-teach-students (2023).\n[2] A second one, of 2023, so that there are two in the list.\n",
+        );
+        assert_eq!(broken[0].ids, [Id::Url("https://www.insidehighered.com/2023/01/31/chatgpt-we-must-teach-students".into())]);
+    }
+    #[test]
+    fn a_column_of_numbers_before_its_entries() {
+        let s = "References\n1. Lönnstedt I, Speed T: Replicated microarray data. Stat Sinica 2002,\n12:31–46.\n2. Wu H, Wang C, Wu Z: A new shrinkage estimator for dispersion. Biostatistics 2013, 14:232–243.\n\n25.\n26.\n\n27.\n\nHardcastle T, Kelly K: baySeq: empirical Bayesian methods for\nidentifying differential expression. Bioinformatics 2010, 11:422.\nVan De Wiel MA, Leday GGR: Bayesian analysis of data by\nestimating priors. Biostatistics 2013, 14:113–128.\nBoer JM, Huber WK, Sültmann H:\nIdentification of genes in cells. Genome Res 2001, 11:1861–1870.\n\n28. Anders S, Reyes A, Huber W: Detecting differential usage of exons. Genome Res 2012, 22:2008–2017.\n";
+        let r = references(s);
+        assert_eq!(r.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["1", "2", "25", "26", "27", "28"], "{r:#?}");
+        assert_eq!(title_in(&r[0].said), "Replicated microarray data");
+        assert!(r[4].said.starts_with("Boer JM") && r[2].said.ends_with("11:422."), "{r:#?}");
+    }
+    #[test]
+    fn what_a_pdf_glues_together() {
+        assert_eq!(ids("Digit. Health https://doi.org/10.1101/2023.03.16.23286914(24Mar 2023)"), [Id::Doi("10.1101/2023.03.16.23286914".into())]);
+        assert_eq!(ids("https://github.com/a/b_chttp://nlp.seas.harvard.edu/x.html"), [Id::Url("https://github.com/a/b_c".into()), Id::Url("http://nlp.seas.harvard.edu/x.html".into())]);
+        assert_eq!(bare("S. Chintala. convnet-benchmarks, 2016. github.com/soumith/convnet-benchmarks."), Some("https://github.com/soumith/convnet-benchmarks".into()));
+        assert_eq!(bare("Bernard, C. Lectures (Thomas, Springfield, 1974). www.nature.com/reviews/neuro © 2010 Macmillan"), None);
+        assert_eq!(absent(&entry("16", "von Helmholtz, H. in Treatise on Physiological Optics Vol. III 3rd edn (Voss, Hamburg, 1909).")).0, State::Unsure);
+        assert_eq!(bare("arXiv preprint, 1412.7755, 2014. arxiv.org/abs/1412.7755."), None);
+        assert_eq!([mend("see https://tensorflow.org.\nand"), mend("https://a.org/x.\nhtml")], ["see https://tensorflow.org. and", "https://a.org/x.html"]);
+        assert_eq!(ids("https://web.archive.org/web/2020/http://a.com/b").len(), 1);
+        assert_eq!(title_match("Habel JC. Butterfly community shifts over 2 centuries. Conservation Biology. 2015", "Butterfly community shifts over two centuries"), 1.0);
+        let of = |s: &str| title_in(s);
+        assert_eq!(of("Tabachnick, B. G., and Fidell, L. S. (2001). Using Multivariate Statistics, 4th Edn. Boston: Allyn and Bacon."), "Using Multivariate Statistics");
+        assert_eq!(
+            of("Abramowitz M, Stegun I: Handbook of Mathematical Functions. 1st edition. New York, USA: Dover Publications; 1965. [Dover Books on mathematics]"),
+            "Handbook of Mathematical Functions"
+        );
+        assert_eq!(
+            of("Cohen, J. (1965). Some statistical issues in psychological research,” in Handbook of Clinical Psychology, ed B. B. Wolman (New York, NY: McGraw-Hill), 95–121."),
+            "Some statistical issues in psychological research"
+        );
+        assert_eq!(
+            title_match(
+                "Schmidt, F. L. (1992). What do data really mean. Am. Psychol. 47, 1173–1181.",
+                "What do data really mean? Research findings, meta-analysis, and cumulative knowledge in psychology"
+            ),
+            1.0
+        );
+    }
+    #[test]
+    fn a_title_among_notes_and_addresses() {
+        for (said, title) in [
+            (
+                "Rao, R. P. & Ballard, D. H. Predictive coding in the visual cortex: a functional interpretation. Nature Neurosci. 2, 79–87 (1998). Applies predictive coding to cortical processing.",
+                "Predictive coding in the visual cortex: a functional interpretation",
+            ),
+            (
+                "von der Malsburg, C. The Correlation Theory of Brain Function. Internal Report 81–82, Dept. Neurobiology, Max-Planck-Institute for Biophysical Chemistry (1981).",
+                "The Correlation Theory of Brain Function",
+            ),
+            (
+                "Min Zhang, and Jingbo Zhu. Fast and accurate shift-reduce constituent parsing. In Proceedings of the ACL, 2013. 12 Figure 3: the verb ‘making’, completing the phrase ‘making...more difficult’.",
+                "Fast and accurate shift-reduce constituent parsing",
+            ),
+            ("Kim, Y. “Structured Attention Networks,” in Proc. ICLR, 2017.", "Structured Attention Networks"),
+            ("Christopher D. Manning, and Andrew Y. Ng.Dynamic pooling and unfolding recursive autoencoders. In Advances, 2011", "Dynamic pooling and unfolding recursive autoencoders"),
+            ("Culler, J. (1997). A Very Short Introduction to Literary Theory. Oxford: Oxford University Press.", "A Very Short Introduction to Literary Theory"),
+        ] {
+            assert_eq!(title_in(said), title);
+        }
+    }
+    #[test]
+    fn invented_co_authors() {
+        let see = |said: &str, authors: &[&str]| {
+            let r = Ref { said: said.into(), full: true, ..Default::default() };
+            let (s, why) = judge(&r, &work(&title_in(said), authors, 2020));
+            (s, why)
+        };
+        let (s, why) = see(
+            "Andrey Malinin, David Uthoff, Roman Heil, Yaya Li, and Mark Gales. Ensemble distribution distillation. International Conference on Learning Representations (ICLR), 2020",
+            &["Andrey Malinin", "Bruno Mlodozeniec", "Mark Gales"],
+        );
+        assert_eq!((s, why.as_str()), (State::Differs, "Not among its authors: Uthoff, Heil, Li. The index has Andrey Malinin, Bruno Mlodozeniec, Mark Gales."));
+        for (said, authors) in [
+            ("Agrawal, L. A., Tan, S., & Khattab, O. (2020). Reflective prompt evolution can outperform learning. Nature.", &["Agrawal", "Tan", "Khattab"][..]),
+            ("Yao, Shunyu, Zhao, Jeffrey, and Yu, Dian. Synergizing reasoning and acting in language models. In ICLR, 2020.", &["Yao", "Zhao", "Yu"]),
+            (
+                "Oriol Vinyals & Kaiser, Koo, Petrov, Sutskever, and Hinton. Grammar as a foreign language. In Advances, 2020.",
+                &["Oriol Vinyals", "Lukasz Kaiser", "Terry Koo", "Slav Petrov", "Ilya Sutskever", "Geoffrey Hinton"],
+            ),
+            ("A. van den Oord, J.-Y. Girard, et al. A generative model for raw audio signals. arXiv, 2020.", &["Aaron van den Oord", "Jean-Yves Girard", "Heiga Zen"]),
+        ] {
+            assert_eq!(see(said, authors), (State::Found, String::new()), "{said}");
+        }
+        let (said, authors) = ("Watkins, C. J. C. H. & Dayan, P. Q-learning. Mach. Learn. 8, 279–292 (2020).", &["Watkins", "Dayan"]);
+        assert_eq!(judge(&Ref { said: said.into(), full: true, ..Default::default() }, &work("Q-learning", authors, 2020)), (State::Found, String::new()));
+        assert_eq!(see("Sheng Shi and et al. Maskgpt: Uniform denoising diffusion for language. arXiv preprint arXiv:2401.XXXX, 2020", &["Sheng Shi"]).0, State::Differs);
+    }
+    #[test]
     fn dblp_writes_arxiv_numbers_its_own_way() {
         let r = references("References\n[1] D. Bahdanau, K. Cho, and Y. Bengio. Neural machine translation by jointly learning to align and translate. CoRR, abs/1409.0473, 2014.");
         assert_eq!(r[0].ids, [Id::Arxiv("1409.0473".into())]);
     }
     #[test]
     fn each_index_is_asked_only_for_what_it_could_have() {
-        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["crossref", "books", "openalex"]);
-        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["crossref", "arxiv", "openalex"]);
-        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["crossref", "arxiv", "books", "openalex"]);
+        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["crossref", "titles", "books", "openalex"]);
+        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["crossref", "titles", "openalex"]);
+        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["crossref", "titles", "books", "openalex"]);
+        assert_eq!(indexes("Kim, Y. Structured attention networks. arXiv preprint, 2017."), ["crossref", "titles", "arxiv", "openalex"]);
     }
     #[test]
     fn a_publisher_is_no_title() {

@@ -55,6 +55,17 @@ jobs:
           export COLCHIS="$(cygpath "$LOCALAPPDATA")/Programs/colchis/colchis.exe"
           sh -c "$TRY"
 
+  uv:
+    strategy:
+      fail-fast: false
+      matrix: { on: [ubuntu-24.04, windows-2025, macos-latest] }
+    runs-on: ${{ matrix.on }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: pip install uv --break-system-packages || pip install uv
+      - run: sh -c "$TRY"
+        env: { COLCHIS: "uvx --default-index https://draconitic.com/simple/ colchis" }
+
   brew:
     strategy:
       fail-fast: false
@@ -139,3 +150,19 @@ jobs:
         run: |
           curl -fsSLO https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.mcpb
           mkdir bundle && unzip -q colchis.mcpb -d bundle && npx -y @anthropic-ai/mcpb validate bundle/manifest.json
+
+  action:
+    runs-on: ${{ matrix.on }}
+    strategy:
+      fail-fast: false
+      matrix: { on: [ubuntu-24.04, macos-latest] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The example holds a retracted work, so this one has to fail.
+      - id: strict
+        uses: ./
+        with: { files: web/example.txt }
+        continue-on-error: true
+      - run: test "${{ steps.strict.outcome }}" = failure
+      - uses: ./
+        with: { files: "web/*.txt README.md", fail-on: "" }
