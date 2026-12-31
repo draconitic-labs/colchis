@@ -122,6 +122,9 @@ fn main() -> ExitCode {
             raw.insert(0, "search".into());
         }
     }
+    if raw.iter().skip(1).any(|w| w == "--help" || w == "-h") {
+        raw = vec!["help".into()];
+    }
     let mut raw = raw.into_iter();
     let cmd = raw.next().unwrap_or_default();
     if cmd == "__pdf" {
@@ -217,7 +220,7 @@ fn main() -> ExitCode {
                     Err(e) => return fail(&e),
                 }
             }
-            set("seconds", 900.into());
+            set("seconds", 3600.into());
             "verify"
         }
         "library" => {

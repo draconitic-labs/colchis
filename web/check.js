@@ -19,7 +19,7 @@ const wait = (s) => new Promise((r) => setTimeout(r, Math.max(0, s * 1000)));
 class Unsure extends Error {}
 /** One question to an index: its answer, or null when it says there is no such thing. Each index
  *  gets one question at a time, and after a refusal a longer pause each time. */
-const last = {}, from = {}, slow = {}, shut = { why: (host) => `The other indexes don’t have it, and ${host} can’t be asked for the next ${shut[host] - Date.now() > 36e5 ? `${Math.ceil((shut[host] - Date.now()) / 36e5)} hours` : `${Math.ceil((shut[host] - Date.now()) / 6e4)} minutes`}.` };
+const last = {}, from = {}, slow = {}, shut = { why: (host, at) => `The other indexes don’t have it, and ${host} can’t be asked for the next ${shut[at] - Date.now() > 36e5 ? `${Math.ceil((shut[at] - Date.now()) / 36e5)} hours` : `${Math.ceil((shut[at] - Date.now()) / 6e4)} minutes`}.` };
 const ask = (url) => {
   const host = new URL(url).hostname;
   // Crossref allows one search a second, PubMed three requests.
@@ -33,7 +33,10 @@ const ask = (url) => {
   return mine;
 };
 async function put(host, url) {
-  if (shut[host] > Date.now()) throw new Unsure(shut.why(host));
+  // OpenAlex counts its searches, and answers everything else when they are used up.
+  const at = url.includes("&search=") ? `${host} search` : host;
+  const why = () => Object.assign(new Unsure(shut.why(host, at)), { counted: at !== host });
+  if (shut[at] > Date.now()) throw why();
   for (let pause = 3; ; pause *= 3) {
     let r;
     try { r = await fetch(url, { signal: AbortSignal.timeout(25000) }); slow[host] = 0; }
@@ -43,7 +46,7 @@ async function put(host, url) {
     if (r?.ok) return r.json();
     if (r && r.status !== 429 && r.status < 500) throw new Unsure(`${host} answered ${r.status}.`);
     const asked = +r?.headers.get("retry-after") || 0;
-    if (asked > 60) { shut[host] = Date.now() + asked * 1000; throw new Unsure(shut.why(host)); }
+    if (asked > 60) { shut[at] = Date.now() + asked * 1000; throw why(); }
     if (pause > 27) throw new Unsure(r?.status === 429 ? `${host} is busy. Try again in a while.` : `${host} did not answer.`);
     await wait(Math.max(pause, asked));
   }
@@ -80,10 +83,20 @@ async function named([kind, id]) {
 }
 /** Works that a reference without an identifier may mean, one index after another. arXiv answers no
  *  other site's page, but OpenAlex has its papers too. */
+const wanted = "id,doi,title,publication_year,authorships,is_retracted";
+const openalex = (w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id, notices: w.is_retracted ? [["retraction", "", ""]] : [] });
 const searches = {
   crossref: async (r) => (await ask(`https://api.crossref.org/works?rows=6&select=DOI,title,author,published,updated-by&query.bibliographic=${q(r.said.replace(/\S*(:\/\/|10\.)\S*/g, " ").slice(0, 300))}`)).message.items.map(crossref),
   books: async (r) => (await ask(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year&q=${q(r.book)}`)).docs.map((b) => ({ title: b.title, authors: b.author_name ?? [], link: `https://openlibrary.org${b.key}` })),
-  openalex: async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=id,doi,title,publication_year,authorships&search=${q(r.title)}`)).results.map((w) => ({ title: w.title ?? "", authors: w.authorships.map((a) => a.author.display_name), year: w.publication_year, link: w.doi ?? w.id })),
+  // OpenAlex's list of titles is free to ask. Its search is not: an address gets a hundred a day.
+  titles: async (r, settle) => {
+    for (const start of r.starts) {
+      const near = settle((await ask(`https://api.openalex.org/autocomplete/works?q=${q(start)}`)).results.map((w) => ({ title: w.display_name ?? "", authors: (w.hint ?? "").split(", ").filter((a) => a && a !== "et al."), link: w.id })), false);
+      if (near) return [openalex(await ask(`https://api.openalex.org/works/${near.link.split("/").pop()}?select=${wanted}`))];
+    }
+    return [];
+  },
+  openalex: async (r) => (await ask(`https://api.openalex.org/works?per-page=6&select=${wanted}&search=${q(r.title)}`)).results.map(openalex),
 };
 
 /** The work a reference describes, or the nearest to it, and what went wrong on the way. */
@@ -91,12 +104,12 @@ async function search(r, settle) {
   let near, trouble;
   if (r.title.split(/\s+/).length > 1) for (const s of r.indexes.flatMap((n) => searches[n] ?? [])) {
     try {
-      const hit = settle(await s(r), false);
+      const hit = settle(await s(r, settle), false);
       if (hit?.sure) return [hit];
       near ??= hit;
     } catch (e) {
       if (!(e instanceof Unsure)) throw e;
-      trouble = e;
+      trouble ??= e;
     }
   }
   return [near, trouble];
@@ -119,8 +132,9 @@ async function check(w, r, i) {
   if (!r.full) return wrong ? { state: "not found", why: wrong } : { state: "not checked", why: "A web page. Open it to see for yourself.", link: page };
   const [near, trouble] = await search(r, settle);
   if (near) return wrong ? { ...near, state: near.state === "retracted" ? "retracted" : "differs", why: `${wrong} ${near.why}`.trim() } : near;
-  if (trouble && !wrong) throw trouble;
-  return page ? { state: "not checked", why: "Not in the indexes, but it names a page. Open it to see for yourself.", link: page } : { state: wrong ? "not found" : r.absent[0], why: `${wrong} ${r.absent[1]}`.trim() };
+  // Without the search of OpenAlex, that its list of titles has no such work is still an answer.
+  if (trouble && !wrong && !trouble.counted) throw trouble;
+  return page ? { state: "not checked", why: "Not in the indexes, but it names a page. Open it to see for yourself.", link: page } : { state: wrong ? "not found" : r.absent[0], why: `${wrong} ${r.absent[1]}${trouble?.counted ? " OpenAlex’s search for other wordings is used up for today." : ""}`.trim() };
 }
 
 const $ = (id) => document.getElementById(id);

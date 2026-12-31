@@ -22,9 +22,10 @@ Every answer links to its source, and the link opens at the passage.
 | Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
 | Homebrew | `brew install draconitic-labs/tap/colchis` |
 | Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
-| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.0/colchis-npm.tgz` |
+| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.1/colchis-npm.tgz` |
+| uv | `uvx --default-index https://draconitic.com/simple/ colchis` |
 | Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
-| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.0 --locked` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.1 --locked` |
 
 The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 
@@ -90,6 +91,15 @@ It reads Markdown, text, BibTeX, Word files, PDFs and web pages. Works are looke
 
 The reference check also runs [in a browser](https://draconitic.com/check-references/).
 
+In a GitHub repository, this fails a push that cites a retracted work or one that no index has. It runs on Linux and macOS machines, and marks each finding on the file:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: draconitic-labs/colchis@v0.3.1
+  with:
+    files: paper.bib docs/*.md
+```
+
 ## Where answers come from
 
 `search` picks sources by the kind of question:
@@ -104,7 +114,7 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 
 ## How it treats websites
 
-Colchis sends one name to every site, `Colchis/0.3.0 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+Colchis sends one name to every site, `Colchis/0.3.1 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
 
 An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 
@@ -147,6 +157,18 @@ Reading pages, next to other readers, on 30 December 2026. The 40 addresses were
 | Trafilatura | 127 | 0, it reads web pages only | 11 | 0.5 s |
 
 Eight more pages turned Chrome itself away, so they are not in the table. Firecrawl returned six of them, Colchis and Jina two each, Trafilatura one. Colchis obeys `robots.txt` and does not get around a refusal. Jina gave nothing for three pages, one of these eight among them, because it was blocking those sites for everyone without a key; later tries that afternoon met the same block.
+
+Checking references. ChatGPT wrote these 341 in 2023, and [Walters and Wilder](https://doi.org/10.1038/s41598-023-41032-5) looked up each one by hand. [HALLMARK](https://github.com/rpatrik96/hallmark) publishes them with the answers of other checkers. Colchis ran on 30 December 2026.
+
+| Checker | Invented works caught, of 139 | Real works misquoted, of 30 | Sound references flagged, of 172 |
+| --- | --- | --- | --- |
+| GPT-5.1 with bibtex-updater | 139 | 20 | 7 |
+| [bibtex-updater](https://github.com/rpatrik96/bibtexupdater) 1.4.0 | 139 | 18 | 13 |
+| Colchis | 133 | 4 | 1, retracted in 2020 |
+
+- A real work with a wrong journal, volume or co-author mostly counts as found. For 15 of the other 26, Colchis adds a note on what differs.
+- The first run flagged 131 wrong references and 3 sound ones, and left 36 unanswered. It tripped over "and others" in BibTeX and stopped after 15 minutes. The table shows the run after both were mended.
+- Of 97 made-up references that [GPTZero](https://gptzero.me/news/neurips) found in papers accepted at NeurIPS 2025, Colchis flags 88. Six more reached the list in pieces, with no title to look up.
 
 `bench/` holds the questions, pages, scripts and raw scores.
 

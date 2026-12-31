@@ -93,6 +93,8 @@ pub struct Op {
     pub weight: Option<f32>,
     /// Records are answers in themselves, so search does not need to open their link.
     pub direct: bool,
+    /// A search that is counted, by a service that answers its other operations freely.
+    pub metered: bool,
     /// Gives a whole chapter at once; search picks the fitting records itself.
     /// The text is the whole document, so there is nothing more to open.
     #[serde(default)]
@@ -365,7 +367,7 @@ impl Library {
                 headers.push((h.clone(), format!("{}{v}", k.prefix)));
             }
         }
-        let req = Req { body, headers, max_bytes: 20_000_000, rest: p.rest_h * 3600, ..Req::api(&full, p.rate_ms, deadline) };
+        let req = Req { body, headers, max_bytes: 20_000_000, rest: p.rest_h * 3600, metered: o.metered, ..Req::api(&full, p.rate_ms, deadline) };
         let mut r = net.fetch(&req);
         // Some services answer "busy, try again" as a normal page. One polite second try, no more.
         if r.as_ref().is_ok_and(|r| r.body.len() < 2000 && String::from_utf8_lossy(&r.body).contains("too-busy")) {

@@ -56,6 +56,9 @@ fn work(r: &Record) -> Work {
     let (dois, dates) = (list("notice_dois"), list("notice_dates"));
     let mut notices: Vec<_> =
         list("notices").into_iter().enumerate().map(|(i, k)| (k, dates.get(i).map(|d| d.chars().take(10).collect()).unwrap_or_default(), dois.get(i).cloned().unwrap_or_default())).collect();
+    if r.fields.get("retracted").is_some_and(|v| v == true) {
+        notices.push(("retraction".into(), String::new(), String::new()));
+    }
     if list("comment").iter().any(|c| c.to_lowercase().contains("withdrawn")) {
         notices.push(("withdrawal".into(), String::new(), String::new()));
     }
@@ -72,38 +75,74 @@ fn html_free(s: &str) -> String {
     crate::library::strip_html(s).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// An arXiv number without its version.
+fn bare(a: &str) -> &str {
+    a.rsplit_once('v').filter(|(n, v)| !n.is_empty() && !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit())).map_or(a, |x| x.0)
+}
+
+/// arXiv's own records by number.
+type Preprints = BTreeMap<String, Work>;
+
 impl App {
+    /// arXiv allows one request every three seconds but answers for many papers at once.
+    fn preprints(&self, refs: &[Ref], end: Instant) -> Preprints {
+        let mut ids: Vec<&str> = refs.iter().flat_map(|r| &r.ids).filter_map(|i| if let Id::Arxiv(a) = i { Some(bare(a)) } else { None }).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut out = Preprints::new();
+        for some in ids.chunks(100) {
+            let Ok(found) = self.records("arxiv.paper", "number", &some.join(","), some.len(), end) else { continue };
+            out.extend(found.into_iter().filter(|w| !w.title.is_empty()).filter_map(|w| Some((bare(w.link.split_once("/abs/")?.1).to_string(), w))));
+        }
+        out
+    }
+
     fn records(&self, op: &str, key: &str, value: &str, limit: usize, end: Instant) -> Result<Vec<Work>, Refusal> {
         let (p, o) = self.library.op(op).ok_or_else(|| Refusal::Local(format!("{op} is not in this library")))?;
         let given = BTreeMap::from([(key.to_string(), value.to_string())]);
         loop {
             match self.library.call(&self.net, p, o, &given, limit, end) {
                 // A long list meets every service's limit, so wait when it asks for a minute or less.
-                Err(Refusal::Limited(_, s)) if s <= 60 && Instant::now() + Duration::from_secs(s as u64 + 1) < end => std::thread::sleep(Duration::from_secs(s.max(1) as u64)),
+                // For a title arXiv is not worth the wait: OpenAlex has its papers.
+                Err(Refusal::Limited(_, s)) if s <= if op == "arxiv.title" { 3 } else { 60 } && Instant::now() + Duration::from_secs(s as u64 + 1) < end => {
+                    std::thread::sleep(Duration::from_secs(s.max(1) as u64))
+                }
                 r => return r.map(|a| a.records.iter().map(work).collect()),
             }
         }
     }
 
     /// The work behind an identifier.
-    fn by_id(&self, id: &Id, end: Instant) -> Result<Work, Refusal> {
+    fn by_id(&self, id: &Id, known: &Preprints, end: Instant) -> Result<Work, Refusal> {
         let first = |r: Result<Vec<Work>, Refusal>, what: String| r.and_then(|v| v.into_iter().find(|w| !w.title.is_empty()).ok_or(Refusal::Missing(404, what)));
         match id {
             Id::Doi(d) => match self.records("crossref.work", "doi", d, 1, end) {
                 Err(Refusal::Missing(..)) => first(self.records("datacite.doi", "doi", d, 1, end), format!("doi.org/{d}")),
                 r => first(r, format!("doi.org/{d}")),
             },
-            Id::Arxiv(a) => match first(self.records("arxiv.paper", "id", a, 1, end), format!("arxiv.org/abs/{a}")) {
-                // arXiv allows one request every three seconds. Its DOIs are kept elsewhere too.
-                Err(Refusal::Limited(..) | Refusal::Timeout(_) | Refusal::Server(..)) => {
-                    let d = format!("10.48550/arXiv.{}", a.split('v').next().unwrap_or(a));
-                    first(self.records("datacite.doi", "doi", &d, 1, end), format!("arxiv.org/abs/{a}"))
-                }
-                r => r,
-            },
+            Id::Arxiv(a) if known.contains_key(bare(a)) => Ok(known[bare(a)].clone()),
+            Id::Arxiv(a) => {
+                // Not in arXiv's answer, or arXiv is busy: every paper it has is also a DOI at DataCite, a day or so later.
+                let d = format!("10.48550/arXiv.{}", bare(a));
+                first(self.records("datacite.doi", "doi", &d, 1, end), String::new()).or_else(|_| first(self.records("arxiv.paper", "number", a, 1, end), format!("arxiv.org/abs/{a}")))
+            }
             Id::Pmid(p) => first(self.records("pubmed.article", "id", p, 1, end), format!("pubmed.ncbi.nlm.nih.gov/{p}")),
             Id::Url(u) => Err(Refusal::BadUrl(u.clone())),
         }
+    }
+
+    /// OpenAlex's own record of the work that its list of titles has for this entry.
+    fn titles(&self, r: &Ref, title: &str, end: Instant) -> Result<Vec<Work>, Refusal> {
+        for q in cite::starts(title) {
+            let mut near = self.records("openalex.title", "q", &q, 10, end)?;
+            for w in &mut near {
+                w.authors = w.authors.iter().flat_map(|a| a.split(", ")).filter(|a| *a != "et al.").map(str::to_string).collect();
+            }
+            if let Some(id) = cite::pick(r, &near).and_then(|w| w.link.rsplit('/').next()) {
+                return self.records("openalex.work", "work", id, 1, end);
+            }
+        }
+        Ok(vec![])
     }
 
     /// The work an entry means when it gives no identifier.
@@ -117,17 +156,13 @@ impl App {
                 "crossref" => ("crossref.match", &q),
                 "arxiv" => ("arxiv.title", &title),
                 "books" => ("openlibrary.books", &book),
+                "titles" => ("", &title),
                 _ => ("openalex.works", &title),
             };
             if q.split_whitespace().count() < 2 {
                 continue;
             }
-            let found = match self.records(op, "q", q, 6, end) {
-                // arXiv wants three seconds between requests, so it is soon busy. Its titles are kept elsewhere too.
-                Err(Refusal::Limited(..) | Refusal::Timeout(_)) if name == "arxiv" => self.records("datacite.preprint", "q", q, 6, end),
-                r => r,
-            };
-            match found {
+            match if op.is_empty() { self.titles(r, q, end) } else { self.records(op, "q", q, 6, end) } {
                 Ok(found) => {
                     if let Some(w) = cite::pick(r, &found) {
                         if matches!(cite::judge(r, w).0, State::Found | State::Retracted) {
@@ -136,7 +171,9 @@ impl App {
                         near.get_or_insert_with(|| w.clone());
                     }
                 }
-                Err(e) => trouble = Some(e),
+                Err(e) => {
+                    trouble.get_or_insert(e);
+                }
             }
         }
         match (near, trouble) {
@@ -145,7 +182,7 @@ impl App {
         }
     }
 
-    fn verify_one(&self, r: &Ref, end: Instant) -> Checked {
+    fn verify_one(&self, r: &Ref, known: &Preprints, end: Instant) -> Checked {
         let mut c = Checked {
             label: r.label.clone(),
             state: "",
@@ -179,7 +216,7 @@ impl App {
                 }
                 break;
             }
-            match self.by_id(id, end) {
+            match self.by_id(id, known, end) {
                 Ok(w) => {
                     settle(&mut c, &w, cite::judge(r, &w), "");
                     // A wrong number under a real work: say which one was meant.
@@ -230,10 +267,13 @@ impl App {
                     c.why = format!("{wrong} {}", none.1).trim().to_string();
                 }
                 Err(e) if wrong.is_empty() => {
-                    c.why = format!("The other indexes don't have it, and {e}");
-                    if matches!(&e, Refusal::Limited(h, _) if h == "api.openalex.org") && std::env::var("OPENALEX_API_KEY").is_err() {
-                        c.why += " A free key in OPENALEX_API_KEY allows ten times as many.";
-                    }
+                    (c.rank, c.why) = match &e {
+                        // The list of titles did answer.
+                        Refusal::Limited(h, s) if h == "the search of api.openalex.org" => {
+                            (none.0, format!("{} OpenAlex's search for other wordings is used up for {}.", none.1, crate::net::span(*s)))
+                        }
+                        _ => (State::Unsure, format!("The other indexes don't have it, and {e}")),
+                    };
                 }
                 Err(_) => {}
             }
@@ -268,13 +308,14 @@ impl App {
 
     /// Check every source, worst first. What is not reached before `end` is reported as such.
     pub fn verify(self: &Arc<Self>, refs: Vec<Ref>, end: Instant) -> Vec<Checked> {
+        let known = self.preprints(&refs, end);
         let next = AtomicUsize::new(0);
         let out = Mutex::new(vec![]);
         std::thread::scope(|s| {
             for _ in 0..6.min(refs.len()) {
                 let _ = std::thread::Builder::new().stack_size(4 << 20).spawn_scoped(s, || {
                     while let Some((i, r)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, refs.get(i)?))) {
-                        let mut c = self.verify_one(r, end);
+                        let mut c = self.verify_one(r, &known, end);
                         if Instant::now() >= end && c.rank == State::Unsure {
                             c.why = "Not reached in time. Run it again: the answers so far are kept.".into();
                         }

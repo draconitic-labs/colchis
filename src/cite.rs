@@ -86,6 +86,9 @@ re!(
 re!(BRITISH, r"([a-z]{2})is(ations?|e|ed|es|ing|ers?)\b");
 re!(COLOUR, r"([a-z]{2})our(s|al|ed|ing)?\b");
 re!(JOURNAL, r"(?i)\d\s?\(\d+(?:[-–/]\d+)?\)\s?[:,]|\b(?:journal|proceedings|proc\.|conference|trans\.|transactions|arxiv|workshop|symposium)");
+re!(BLANK, r"(?i)\barxiv[:.\s]\s*\d{4}\.x{3,5}\b");
+re!(GLUED, r"(\p{L}\p{Ll})\.(\p{Lu}\p{Ll})");
+re!(PREPRINT, r"(?i)\b(?:arxiv|corr|preprint)\b");
 // "Barlow, H. in Sensory Communication (ed. Rosenblith, W.) 217–234"
 re!(CHAPTER, r"^(?:\p{Lu}[\p{L}’'-]+,?\s(?:\p{Lu}\.[\s-]?){1,4}(?:(?:,|&|and)\s+)?)+(?:et al\.\s+)?in \p{Lu}");
 re!(
@@ -230,7 +233,7 @@ fn bibtex(s: &str) -> Vec<Ref> {
             x.captures(body).map(|c| c[1].replace(['{', '}', '"'], "").replace("\\&", "&").replace("~", " ")).map(|v| one_line(&v)).unwrap_or_default()
         };
         let place = [field("journal"), field("booktitle"), field("publisher")].into_iter().find(|v| !v.is_empty()).unwrap_or_default();
-        let mut parts = vec![field("author").replace(" and ", ", "), field("title"), place, field("year")];
+        let mut parts = vec![field("author").replace(" and others", " et al").replace(" and ", ", "), field("title"), place, field("year")];
         parts.extend(
             [("doi", "doi:"), ("eprint", "arXiv:"), ("url", "")]
                 .iter()
@@ -403,8 +406,11 @@ fn title_words(said: &str) -> String {
     }
     let s = DOI.replace_all(said, " ").into_owned();
     let s = URL.replace_all(&s, " ").into_owned();
+    // "and Andrew Y. Ng.Dynamic pooling" lacks a space.
+    let s = GLUED.replace_all(&s, "$1. $2").into_owned();
+    let ordinary = |w: &str| w.len() > 3 && w.chars().all(|c| c.is_lowercase() || c == '-' || c == ',') && !matches!(w.trim_end_matches(','), "editors" | "eds" | "with" | "others");
     // "Surname, A. B. (2017). Title. Journal": what follows the year.
-    if let Some(m) = Regex::new(r"\(\s*(?:1[6-9]|20)\d\d[a-z]?[^)]{0,20}\)[.,:]?\s+").expect("built-in pattern").find(&s).filter(|m| m.end() < s.len() / 2 + 200) {
+    if let Some(m) = Regex::new(r"\(\s*(?:1[6-9]|20)\d\d[a-z]?[^)]{0,20}\)[.,:]?\s+").expect("built-in pattern").find(&s).filter(|m| !s[..m.start()].split_whitespace().any(ordinary)) {
         let t = s[m.end()..].split(". ").next().unwrap_or("").trim();
         if t.split_whitespace().count() > 1 {
             return t.trim_end_matches('.').to_string();
@@ -413,7 +419,6 @@ fn title_words(said: &str) -> String {
     // "A. Surname and B. Surname. Title. In Proceedings": the first sentence that holds an ordinary
     // word, since names have none.
     let parts = || s.split(". ").flat_map(|p| p.split("? ")).map(str::trim).filter(|p| p.split_whitespace().count() > 1 && !p.starts_with("In "));
-    let ordinary = |w: &str| w.len() > 3 && w.chars().all(|c| c.is_lowercase() || c == '-' || c == ',') && !matches!(w.trim_end_matches(','), "editors" | "eds" | "with");
     if let Some(t) = parts().find(|p| p.split_whitespace().any(ordinary)) {
         return t.trim_end_matches(['.', ',']).to_string();
     }
@@ -423,7 +428,7 @@ fn title_words(said: &str) -> String {
         let p = p.split(" (").next().unwrap_or("");
         YEAR.is_match(p) || ["Press", "University", "Springer", "Wiley", "Association for", "Society", "IEEE"].iter().any(|w| p.contains(w))
     };
-    parts().max_by_key(|p| (!publisher(p), plain(p))).unwrap_or("").to_string()
+    parts().max_by_key(|p| (!publisher(p), plain(p.split(" (").next().unwrap_or("")))).unwrap_or("").to_string()
 }
 fn re_find<'a>(x: &str, s: &'a str) -> Option<regex::Captures<'a>> {
     Regex::new(x).expect("built-in pattern").captures(s)
@@ -468,6 +473,53 @@ fn author_named(said: &str, w: &Work) -> bool {
     })
 }
 
+/// How many authors the entry names, and those of them that the work does not have.
+fn strangers(said: &str, w: &Work) -> (usize, Vec<String>) {
+    // The names are what stands before the title.
+    let start: String = squash(&level(&w.title)[1]).chars().take(16).collect();
+    let Some(at) = said.char_indices().map(|x| x.0).filter(|i| !said[..*i].ends_with(char::is_alphanumeric)).find(|i| squash(&level(&said[*i..])[1]).starts_with(&start)) else { return (0, vec![]) };
+    if w.authors.len() < 2 || start.len() < 4 {
+        return (0, vec![]);
+    }
+    let initial = |t: &str| t.split(['.', '-']).all(|p| p.chars().count() < 3 && p.chars().all(char::is_uppercase));
+    // An ordinary word means that this is no list of names.
+    if said[..at].split(|c: char| !c.is_alphanumeric()).any(|t| t.len() > 3 && t.chars().all(char::is_lowercase) && !matches!(t, "others" | "editors" | "with")) {
+        return (0, vec![]);
+    }
+    let mut names = vec![];
+    let mut alone = 0;
+    let head = said[..at].replace(" and ", ",").replace(['&', ';'], ",");
+    for part in head.split(',') {
+        let all: Vec<&str> = part
+            .split_whitespace()
+            .filter(|t| {
+                t.chars().any(char::is_alphabetic)
+                    && !t.contains(['?', '\u{fffd}'])
+                    && !matches!(t.trim_matches(['.', '(', ')']), "et" | "al" | "Jr" | "Sr" | "II" | "III" | "eds" | "ed" | "editors" | "others")
+            })
+            .collect();
+        let long: Vec<&str> = all.iter().copied().filter(|t| !initial(t)).collect();
+        if all.is_empty() {
+        } else if long.is_empty() {
+            alone += 1;
+        } else {
+            names.push((long, all.len()));
+        }
+    }
+    // "Agrawal, L. A., Tan, S." has initials on their own; "Hao Jiang, Bo Pang" has whole names.
+    // "Agrawal, Lakshya, Tan, Shangyin" looks like four people, so it is not judged.
+    if alone * 3 < names.len() && names.first().is_none_or(|n| n.1 < 2) {
+        return (0, vec![]);
+    }
+    let real = level(&w.authors.join(" ")).join(" ");
+    let (words, run) = (real.split(|c: char| !c.is_alphanumeric()).filter(|x| x.len() > 1).collect::<Vec<_>>(), squash(&real));
+    let known = |n: &[&str]| {
+        n.iter().flat_map(|t| level(t)).any(|t| t.split(|c: char| !c.is_alphanumeric()).any(|t| t.len() > 1 && (words.contains(&t) || (t.len() > 4 && words.iter().any(|w| text::near(w, t))))))
+            || run.contains(&squash(&level(&n.join(" "))[1]))
+    };
+    (names.len(), names.iter().filter(|n| n.0.iter().any(|t| t.starts_with(char::is_uppercase)) && !known(&n.0)).map(|n| n.0.last().unwrap_or(&"").trim_matches(['.', '(', ')']).to_string()).collect())
+}
+
 /// Whether an identifier led to a work other than the one the text describes.
 pub fn other(r: &Ref, w: &Work) -> bool {
     r.full && title_match(&r.said, &w.title) < 0.45
@@ -476,7 +528,8 @@ pub fn other(r: &Ref, w: &Work) -> bool {
 /// Compare what a text says about a work with the work itself.
 pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     if let Some((kind, date, doi)) = w.notices.iter().find(|n| matches!(n.0.as_str(), "retraction" | "withdrawal" | "removal")) {
-        return (State::Retracted, format!("{} {date}, see https://doi.org/{doi}", if kind == "retraction" { "Retracted" } else { "Withdrawn" }));
+        let what = if kind == "retraction" { "retracted" } else { "withdrawn" };
+        return (State::Retracted, if doi.is_empty() { format!("The index marks it as {what}.") } else { format!("{}{} {date}, see https://doi.org/{doi}", what[..1].to_uppercase(), &what[1..]) });
     }
     if fold(&w.title).starts_with("retracted") || fold(&w.title).starts_with("withdrawn") {
         return (State::Retracted, "The publisher marks it as retracted.".into());
@@ -500,10 +553,29 @@ pub fn judge(r: &Ref, w: &Work) -> (State, String) {
     if t < 0.7 {
         state = State::Differs;
         notes.push("The title is different.".into());
+    } else if back(&r.said, &w.title) < 0.8 && level(&w.title).iter().all(|x| text::coverage(&text::terms(x), &level(&r.said).join(" ")) < 0.7) {
+        // Each has words that the other lacks: the same beginning, and then something else.
+        notes.push("The title goes on differently in the index.".into());
     }
     if !by && !w.authors.is_empty() {
         state = State::Differs;
         notes.push(format!("The authors are {}.", names(&w.authors)));
+    }
+    if w.authors.is_empty() {
+        notes.push("The index names no authors to compare.".into());
+    }
+    let (named, lacking) = strangers(&r.said, w);
+    if by && !lacking.is_empty() {
+        // One name may be a slip in the index. Half of them are not.
+        if lacking.len() > 1 && lacking.len() * 2 >= named {
+            state = State::Differs;
+        }
+        let real = w.authors.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+        notes.push(format!("Not among its authors: {}. The index has {real}{}.", lacking.join(", "), if w.authors.len() > 6 { " and others" } else { "" }));
+    }
+    if BLANK.is_match(&r.said) {
+        state = State::Differs;
+        notes.push("Its arXiv number is not filled in.".into());
     }
     let years: Vec<i32> = YEAR.captures_iter(&URL.replace_all(&DOI.replace_all(&r.said, " "), " ")).filter_map(|c| c[1].parse().ok()).collect();
     if let Some(y) = w.year.filter(|y| !years.is_empty() && years.iter().all(|s| (s - y).abs() > 1)) {
@@ -519,6 +591,16 @@ pub fn names(a: &[String]) -> String {
         [one, two] => format!("{one} and {two}"),
         [one, ..] => format!("{one} and {} others", a.len() - 1),
     }
+}
+
+/// A title to look up, and its first words, in case the entry or the index has the rest differently.
+pub fn starts(title: &str) -> Vec<String> {
+    let words: Vec<&str> = title.split_whitespace().collect();
+    let mut out = vec![title.to_string()];
+    if words.len() > 7 {
+        out.push(words[..6].join(" ").trim_end_matches(|c: char| !c.is_alphanumeric()).to_string());
+    }
+    out
 }
 
 /// The work an entry without an identifier most likely means, if any of these is it.
@@ -547,14 +629,12 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
     };
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
-
-/// The indexes that could have an entry without an identifier, in the order to ask them. OpenAlex
-/// comes last because it allows an address about a hundred searches a day.
+/// The indexes that could have an entry without an identifier, in the order to ask them. "titles" is
+/// OpenAlex's list, free of charge; "openalex" is its search, of which there are a hundred a day.
 pub fn indexes(said: &str) -> Vec<&'static str> {
-    let old = YEAR.captures_iter(said).filter_map(|c| c[1].parse::<i32>().ok()).max().is_some_and(|y| y < 1991);
-    let mut out = vec!["crossref"];
-    out.extend((!old).then_some("arxiv"));
+    let mut out = vec!["crossref", "titles"];
     out.extend((!JOURNAL.is_match(said)).then_some("books"));
+    out.extend(PREPRINT.is_match(said).then_some("arxiv"));
     out.push("openalex");
     out
 }
@@ -565,6 +645,8 @@ pub fn absent(r: &Ref) -> (State, &'static str) {
         (State::Unsure, "The entry gives no title for the chapter, so there is nothing to look up.")
     } else if GREY.is_match(&r.said) {
         (State::Unsure, "Not in the indexes, which hold few theses, reports and notes. Look for the work itself.")
+    } else if BLANK.is_match(&r.said) {
+        (State::Missing, "Its arXiv number is not filled in, and no index has a work with this title and these authors.")
     } else {
         (State::Missing, "No index has a work with this title and these authors.")
     }
@@ -613,6 +695,8 @@ mod tests {
         let r = references("@article{he2016,\n  title={Deep {R}esidual Learning},\n  author={He, Kaiming and Zhang, Xiangyu},\n  year={2016},\n  doi={10.1109/CVPR.2016.90}\n}\n");
         assert_eq!((r[0].label.as_str(), &r[0].ids[0]), ("he2016", &Id::Doi("10.1109/cvpr.2016.90".into())));
         assert!(r[0].said.contains("Deep Residual Learning"), "{}", r[0].said);
+        let r = references("@article{x,\n  author = {M. L. Goniewicz and J. Knysak and others},\n  title = {Levels of selected carcinogens and toxicants in vapour},\n  year = {2014},\n}\n");
+        assert_eq!(title_in(&r[0].said), "Levels of selected carcinogens and toxicants in vapour");
         let r = references("The page says \"the quick brown fox jumps over it\" ([source](https://e.com/a_(b))).");
         assert_eq!(r[0].ids, [Id::Url("https://e.com/a_(b)".into())]);
         let q = "the quick brown fox jumps over it";
@@ -679,15 +763,70 @@ mod tests {
         assert_eq!(judge(&r, pick(&r, std::slice::from_ref(&book)).unwrap()).0, State::Unsure);
     }
     #[test]
+    fn a_title_changed_at_its_end_is_noted() {
+        let r = references(
+            "References\n[1] T. Priebe and S. Markus. Business information modeling: A methodology for data-intensive strategic thinking in games. In 2015 IEEE International Conference on Big Data, 2015.",
+        );
+        let w = work("Business information modeling: A methodology for data-intensive projects, data science and big data governance", &["Priebe", "Markus"], 2015);
+        assert_eq!(judge(&r[0], &w), (State::Found, "The title goes on differently in the index.".into()));
+        let w = work("Business information modeling: A methodology for data-intensive strategic thinking in games", &["Priebe", "Markus"], 2015);
+        assert_eq!(judge(&r[0], &w), (State::Found, String::new()));
+    }
+    #[test]
+    fn a_title_among_notes_and_addresses() {
+        for (said, title) in [
+            (
+                "Rao, R. P. & Ballard, D. H. Predictive coding in the visual cortex: a functional interpretation. Nature Neurosci. 2, 79–87 (1998). Applies predictive coding to cortical processing.",
+                "Predictive coding in the visual cortex: a functional interpretation",
+            ),
+            (
+                "von der Malsburg, C. The Correlation Theory of Brain Function. Internal Report 81–82, Dept. Neurobiology, Max-Planck-Institute for Biophysical Chemistry (1981).",
+                "The Correlation Theory of Brain Function",
+            ),
+            ("Christopher D. Manning, and Andrew Y. Ng.Dynamic pooling and unfolding recursive autoencoders. In Advances, 2011", "Dynamic pooling and unfolding recursive autoencoders"),
+            ("Culler, J. (1997). A Very Short Introduction to Literary Theory. Oxford: Oxford University Press.", "A Very Short Introduction to Literary Theory"),
+        ] {
+            assert_eq!(title_in(said), title);
+        }
+    }
+    #[test]
+    fn invented_co_authors() {
+        let see = |said: &str, authors: &[&str]| {
+            let r = Ref { said: said.into(), full: true, ..Default::default() };
+            let (s, why) = judge(&r, &work(&title_in(said), authors, 2020));
+            (s, why)
+        };
+        let (s, why) = see(
+            "Andrey Malinin, David Uthoff, Roman Heil, Yaya Li, and Mark Gales. Ensemble distribution distillation. International Conference on Learning Representations (ICLR), 2020",
+            &["Andrey Malinin", "Bruno Mlodozeniec", "Mark Gales"],
+        );
+        assert_eq!((s, why.as_str()), (State::Differs, "Not among its authors: Uthoff, Heil, Li. The index has Andrey Malinin, Bruno Mlodozeniec, Mark Gales."));
+        for (said, authors) in [
+            ("Agrawal, L. A., Tan, S., & Khattab, O. (2020). Reflective prompt evolution can outperform learning. Nature.", &["Agrawal", "Tan", "Khattab"][..]),
+            ("Yao, Shunyu, Zhao, Jeffrey, and Yu, Dian. Synergizing reasoning and acting in language models. In ICLR, 2020.", &["Yao", "Zhao", "Yu"]),
+            (
+                "Oriol Vinyals & Kaiser, Koo, Petrov, Sutskever, and Hinton. Grammar as a foreign language. In Advances, 2020.",
+                &["Oriol Vinyals", "Lukasz Kaiser", "Terry Koo", "Slav Petrov", "Ilya Sutskever", "Geoffrey Hinton"],
+            ),
+            ("A. van den Oord, J.-Y. Girard, et al. A generative model for raw audio signals. arXiv, 2020.", &["Aaron van den Oord", "Jean-Yves Girard", "Heiga Zen"]),
+        ] {
+            assert_eq!(see(said, authors), (State::Found, String::new()), "{said}");
+        }
+        let (said, authors) = ("Watkins, C. J. C. H. & Dayan, P. Q-learning. Mach. Learn. 8, 279–292 (2020).", &["Watkins", "Dayan"]);
+        assert_eq!(judge(&Ref { said: said.into(), full: true, ..Default::default() }, &work("Q-learning", authors, 2020)), (State::Found, String::new()));
+        assert_eq!(see("Sheng Shi and et al. Maskgpt: Uniform denoising diffusion for language. arXiv preprint arXiv:2401.XXXX, 2020", &["Sheng Shi"]).0, State::Differs);
+    }
+    #[test]
     fn dblp_writes_arxiv_numbers_its_own_way() {
         let r = references("References\n[1] D. Bahdanau, K. Cho, and Y. Bengio. Neural machine translation by jointly learning to align and translate. CoRR, abs/1409.0473, 2014.");
         assert_eq!(r[0].ids, [Id::Arxiv("1409.0473".into())]);
     }
     #[test]
     fn each_index_is_asked_only_for_what_it_could_have() {
-        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["crossref", "books", "openalex"]);
-        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["crossref", "arxiv", "openalex"]);
-        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["crossref", "arxiv", "books", "openalex"]);
+        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["crossref", "titles", "books", "openalex"]);
+        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["crossref", "titles", "openalex"]);
+        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["crossref", "titles", "books", "openalex"]);
+        assert_eq!(indexes("Kim, Y. Structured attention networks. arXiv preprint, 2017."), ["crossref", "titles", "arxiv", "openalex"]);
     }
     #[test]
     fn a_publisher_is_no_title() {

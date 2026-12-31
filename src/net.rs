@@ -59,7 +59,7 @@ impl Refusal {
     }
 }
 
-fn span(secs: i64) -> String {
+pub(crate) fn span(secs: i64) -> String {
     match secs {
         ..120 => format!("{secs} s"),
         120..7200 => format!("{} minutes", (secs + 59) / 60),
@@ -97,6 +97,8 @@ pub struct Req<'a> {
     pub gap_ms: i64,
     /// Seconds the service wants to be left alone once it has blocked an address, if it says so.
     pub rest: i64,
+    /// The request draws on an allowance that others to the same service do not, so its end stops only these.
+    pub metered: bool,
     pub max_bytes: u64,
     pub deadline: Instant,
     /// The longest to wait for one answer, whatever the deadline.
@@ -105,7 +107,7 @@ pub struct Req<'a> {
 
 impl<'a> Req<'a> {
     pub fn page(url: &'a str, deadline: Instant) -> Self {
-        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, rest: 0, max_bytes: 12_000_000, deadline, patience: Duration::from_secs(90) }
+        Req { url, page: true, body: None, headers: vec![], gap_ms: PAGE_GAP_MS, rest: 0, metered: false, max_bytes: 12_000_000, deadline, patience: Duration::from_secs(90) }
     }
     pub fn api(url: &'a str, gap_ms: i64, deadline: Instant) -> Self {
         Req { page: false, gap_ms, patience: Duration::from_secs(25), ..Self::page(url, deadline) }
@@ -310,8 +312,9 @@ impl Net {
         let first_host = url.host_str().unwrap_or("").to_string();
         for _ in 0..hops {
             let host = url.host_str().unwrap_or("").to_string();
-            if let Some((s, shut)) = self.store.held(&host) {
-                return Err(if shut { Refusal::Shut(host, s) } else { Refusal::Limited(host, s) });
+            let purse = if req.metered { format!("the search of {host}") } else { host.clone() };
+            if let Some((who, (s, shut))) = [&host, &purse].into_iter().find_map(|h| self.store.held(h).map(|x| (h.clone(), x))) {
+                return Err(if shut { Refusal::Shut(who, s) } else { Refusal::Limited(who, s) });
             }
             let mut gap = gate(&url)?;
             // Wikimedia allows a client without a contact address 10 requests a minute, across all
@@ -403,11 +406,15 @@ impl Net {
             }
             if status < 500 && !matches!(status, 401 | 403 | 406 | 407 | 429 | 451) {
                 self.store.answered(&host);
+                self.store.answered(&purse);
             }
             return match status {
                 200..=299 | 304 => Ok(out),
                 401 | 407 => Err(Refusal::Login(status, host)),
-                429 => Err(Refusal::Limited(host.clone(), self.store.refused(&host, 30, retry.unwrap_or(0).clamp(0, 86400), false))),
+                429 => {
+                    let s = self.store.refused(&purse, 30, retry.unwrap_or(0).clamp(0, 86400), false);
+                    Err(Refusal::Limited(purse, s))
+                }
                 403 if req.rest > 0 => Err(Refusal::Shut(host.clone(), self.store.refused(&host, 0, req.rest, true))),
                 403 => {
                     self.store.refused(&host, 0, 0, true);

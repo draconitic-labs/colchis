@@ -18,5 +18,36 @@ date = "{publication_date}"
 fields = { authors = "authorships.*.author.display_name", venue = "primary_location.source.display_name", cited_by = "cited_by_count", open_copy = "best_oa_location.landing_page_url", openalex = "id" }
 classes = ["paper"]
 direct = true
+metered = true
 sample = { q = "hierarchical navigable small world graphs" }
 expect = "(?i)navigable small world"
+
+[[op]]
+id = "title"
+about = "Find a paper by its title. Costs nothing of the day's allowance, and names the first three authors."
+params.q = { about = "Title, or its beginning." }
+url = "https://api.openalex.org/autocomplete/works?q={q}"
+items = "results"
+title = "{display_name}"
+link = "{id}"
+text = "{hint}"
+fields = { doi = "external_id", cited_by = "cited_by_count", authors = "hint" }
+direct = true
+ttl_h = 168
+sample = { q = "Structured Attention Networks" }
+expect = "Structured Attention Networks"
+
+[[op]]
+id = "work"
+about = "One paper by its OpenAlex number or DOI, with whether it was retracted. Costs nothing of the day's allowance."
+params.work = { about = "Number such as W2963341956, or a DOI as doi:10.1038/nature14539." }
+url = "https://api.openalex.org/works/{work}?select=id,doi,title,publication_date,authorships,cited_by_count,primary_location,best_oa_location,is_retracted"
+items = ""
+title = "{title}"
+link = "{doi}"
+date = "{publication_date}"
+fields = { authors = "authorships.*.author.display_name", venue = "primary_location.source.display_name", cited_by = "cited_by_count", open_copy = "best_oa_location.landing_page_url", openalex = "id", retracted = "is_retracted" }
+direct = true
+ttl_h = 168
+sample = { work = "W2963341956" }
+expect = "BERT"
