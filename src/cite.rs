@@ -548,6 +548,12 @@ fn title_words(said: &str) -> String {
         let p = p.split(" (").next().unwrap_or("");
         YEAR.is_match(p) || ["Press", "University", "Springer", "Wiley", "Association for", "Society", "IEEE"].iter().any(|w| p.contains(w))
     };
+    // "Molten Salt Reactors: An Overview. Frontiers in Energy Research": the journal comes second.
+    let names = ["and", "et", "al", "de", "du", "del", "da", "di", "dos", "van", "von", "der", "den", "la", "le"];
+    let small = |w: &str| w.starts_with(char::is_lowercase) && !names.contains(&w);
+    if let Some(t) = parts().find(|p| p.split_whitespace().count() > 2 && !publisher(p) && (p.contains(':') || p.split_whitespace().any(small))) {
+        return t.trim_end_matches('.').to_string();
+    }
     parts().max_by_key(|p| (!publisher(p), plain(p.split(" (").next().unwrap_or("")))).unwrap_or("").to_string()
 }
 fn re_find<'a>(x: &str, s: &'a str) -> Option<regex::Captures<'a>> {
@@ -767,9 +773,10 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
 /// The indexes that could have an entry without an identifier, in the order to ask them. "titles" is
-/// OpenAlex's list, free of charge; "openalex" is its search, of which there are a hundred a day.
+/// OpenAlex's list, which is quick and free of charge; "openalex" is its search, of which there are a
+/// hundred a day.
 pub fn indexes(said: &str) -> Vec<&'static str> {
-    let mut out = vec!["crossref", "titles"];
+    let mut out = vec!["titles", "crossref"];
     out.extend((!JOURNAL.is_match(said)).then_some("books"));
     out.extend(PREPRINT.is_match(said).then_some("arxiv"));
     out.push("openalex");
@@ -960,6 +967,11 @@ mod tests {
         assert_eq!(ids("https://web.archive.org/web/2020/http://a.com/b").len(), 1);
         assert_eq!(title_match("Habel JC. Butterfly community shifts over 2 centuries. Conservation Biology. 2015", "Butterfly community shifts over two centuries"), 1.0);
         let of = |s: &str| title_in(s);
+        assert_eq!(of("B. Goodwin, M. A. Fraige, D. W. Muir. Molten Salt Reactors: An Overview. Frontiers in Energy Research. 2020"), "Molten Salt Reactors: An Overview");
+        assert_eq!(
+            of("R.E. Keeton. The Significance of Atiyah's Accidents, Compensation and the Law. Cambridge Law Journal. 1972"),
+            "The Significance of Atiyah's Accidents, Compensation and the Law"
+        );
         assert_eq!(of("Tabachnick, B. G., and Fidell, L. S. (2001). Using Multivariate Statistics, 4th Edn. Boston: Allyn and Bacon."), "Using Multivariate Statistics");
         assert_eq!(
             of("Abramowitz M, Stegun I: Handbook of Mathematical Functions. 1st edition. New York, USA: Dover Publications; 1965. [Dover Books on mathematics]"),
@@ -1033,10 +1045,10 @@ mod tests {
     }
     #[test]
     fn each_index_is_asked_only_for_what_it_could_have() {
-        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["crossref", "titles", "books", "openalex"]);
-        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["crossref", "titles", "openalex"]);
-        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["crossref", "titles", "books", "openalex"]);
-        assert_eq!(indexes("Kim, Y. Structured attention networks. arXiv preprint, 2017."), ["crossref", "titles", "arxiv", "openalex"]);
+        assert_eq!(indexes("Hebb, D. O. The Organization of Behaviour (Wiley, New York, 1949)."), ["titles", "crossref", "books", "openalex"]);
+        assert_eq!(indexes("Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991."), ["titles", "crossref", "openalex"]);
+        assert_eq!(indexes("Bohm, D. (2004). On Creativity. London: Routledge."), ["titles", "crossref", "books", "openalex"]);
+        assert_eq!(indexes("Kim, Y. Structured attention networks. arXiv preprint, 2017."), ["titles", "crossref", "arxiv", "openalex"]);
     }
     #[test]
     fn a_publisher_is_no_title() {

@@ -22,10 +22,10 @@ Every answer links to its source, and the link opens at the passage.
 | Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
 | Homebrew | `brew install draconitic-labs/tap/colchis` |
 | Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
-| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.1/colchis-npm.tgz` |
+| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.2/colchis-npm.tgz` |
 | uv | `uvx --default-index https://draconitic.com/simple/ colchis` |
 | Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
-| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.1 --locked` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.2 --locked` |
 
 The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 
@@ -95,7 +95,7 @@ In a GitHub repository, this fails a push that cites a retracted work or one tha
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: draconitic-labs/colchis@v0.3.1
+- uses: draconitic-labs/colchis@v0.3.2
   with:
     files: paper.bib docs/*.md
 ```
@@ -114,7 +114,7 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 
 ## How it treats websites
 
-Colchis sends one name to every site, `Colchis/0.3.1 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+Colchis sends one name to every site, `Colchis/0.3.2 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
 
 An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 
@@ -164,9 +164,9 @@ Checking references. ChatGPT wrote these 341 in 2023, and [Walters and Wilder](h
 | --- | --- | --- | --- |
 | GPT-5.1 with bibtex-updater | 139 | 20 | 7 |
 | [bibtex-updater](https://github.com/rpatrik96/bibtexupdater) 1.4.0 | 139 | 18 | 13 |
-| Colchis | 133 | 5 | 1, retracted in 2020 |
+| Colchis | 133 | 4 | 1, retracted in 2020 |
 
-- A real work with a wrong journal, volume or co-author mostly counts as found. For 15 of the other 25, Colchis adds a note on what differs.
+- A real work with a wrong journal, volume or co-author mostly counts as found. For 14 of the other 26, Colchis adds a note on what differs.
 - The first run flagged 131 wrong references and 3 sound ones, and left 36 unanswered. It tripped over "and others" in BibTeX and stopped after 15 minutes. The table shows a run after those and smaller faults were mended.
 - Of 97 made-up references that [GPTZero](https://gptzero.me/news/neurips) found in papers accepted at NeurIPS 2025, Colchis flags 87. Six more reached the list in pieces, with no title to look up.
 - Thirteen published papers hold 663 references. Colchis finds 622, leaves 15 unchecked and flags 26: mostly software, reports, local journals, books and dead pages that no index has.

@@ -128,7 +128,7 @@ impl App {
         }
     }
 
-    /// OpenAlex's own record of the work that its list of titles has for this entry.
+    /// The work that OpenAlex's list of titles has for this entry.
     fn titles(&self, r: &Ref, title: &str, end: Instant) -> Result<Vec<Work>, Refusal> {
         for q in cite::starts(title) {
             let mut near = self.records("openalex.title", "q", &q, 10, end)?;
@@ -136,7 +136,15 @@ impl App {
                 w.authors = w.authors.iter().flat_map(|a| a.split(", ")).filter(|a| *a != "et al." && a.contains(char::is_alphabetic)).map(str::to_string).collect();
             }
             if let Some(id) = cite::pick(r, &near).and_then(|w| w.link.rsplit('/').next()) {
-                return self.records("openalex.work", "work", id, 1, end);
+                let mut found = self.records("openalex.work", "work", id, 1, end)?;
+                // Crossref also knows of later corrections and retractions.
+                if let Some(w) = found.first_mut()
+                    && let Some(d) = w.link.strip_prefix("https://doi.org/").filter(|d| !d.starts_with("10.48550/"))
+                    && let Ok(more) = self.records("crossref.work", "doi", d, 1, end)
+                {
+                    w.notices.splice(0..0, more.into_iter().flat_map(|m| m.notices));
+                }
+                return Ok(found);
             }
         }
         Ok(vec![])
@@ -146,7 +154,7 @@ impl App {
     fn by_words(&self, r: &Ref, end: Instant) -> Result<Option<Work>, Refusal> {
         let q: String = r.said.split_whitespace().filter(|w| !w.contains("://") && !w.contains("10.")).collect::<Vec<_>>().join(" ").chars().take(300).collect();
         let (title, book) = (cite::title_in(&r.said), cite::book_in(&r.said));
-        let mut near = None;
+        let mut near: Option<(State, Work)> = None;
         let mut trouble = None;
         for name in cite::indexes(&r.said) {
             let (op, q) = match name {
@@ -162,10 +170,15 @@ impl App {
             match if op.is_empty() { self.titles(r, q, end) } else { self.records(op, "q", q, 6, end) } {
                 Ok(found) => {
                     if let Some(w) = cite::pick(r, &found) {
-                        if matches!(cite::judge(r, w).0, State::Found | State::Retracted) {
+                        // OpenAlex's list holds stray records too, so with a doubt about one of them the
+                        // others are asked as well.
+                        let (s, why) = cite::judge(r, w);
+                        if s == State::Retracted || (s == State::Found && (why.is_empty() || name != "titles")) {
                             return Ok(Some(w.clone()));
                         }
-                        near.get_or_insert_with(|| w.clone());
+                        if near.as_ref().is_none_or(|n| s == State::Found && n.0 != s) {
+                            near = Some((s, w.clone()));
+                        }
                     }
                 }
                 Err(e) => {
@@ -175,7 +188,7 @@ impl App {
         }
         match (near, trouble) {
             (None, Some(e)) => Err(e),
-            (n, _) => Ok(n),
+            (n, _) => Ok(n.map(|n| n.1)),
         }
     }
 

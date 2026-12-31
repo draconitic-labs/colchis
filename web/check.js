@@ -92,7 +92,13 @@ const searches = {
   titles: async (r, settle) => {
     for (const start of r.starts) {
       const near = settle((await ask(`https://api.openalex.org/autocomplete/works?q=${q(start)}`)).results.map((w) => ({ title: w.display_name ?? "", authors: (w.hint ?? "").split(", ").filter((a) => a && a !== "et al."), link: w.id })), false);
-      if (near) return [openalex(await ask(`https://api.openalex.org/works/${near.link.split("/").pop()}?select=${wanted}`))];
+      if (!near) continue;
+      const it = openalex(await ask(`https://api.openalex.org/works/${near.link.split("/").pop()}?select=${wanted}`));
+      const doi = it.link.match(/^https:\/\/doi\.org\/(?!10\.48550\/)(.+)/)?.[1];
+      // Crossref also knows about later corrections and retractions.
+      const c = doi && (await ask(`https://api.crossref.org/works/${q(doi)}`).catch(() => null));
+      if (c) it.notices.unshift(...crossref(c.message).notices);
+      return [it];
     }
     return [];
   },
@@ -102,11 +108,12 @@ const searches = {
 /** The work a reference describes, or the nearest to it, and what went wrong on the way. */
 async function search(r, settle) {
   let near, trouble;
-  if (r.title.split(/\s+/).length > 1) for (const s of r.indexes.flatMap((n) => searches[n] ?? [])) {
+  if (r.title.split(/\s+/).length > 1) for (const n of r.indexes.filter((n) => searches[n])) {
     try {
-      const hit = settle(await s(r, settle), false);
-      if (hit?.sure) return [hit];
-      near ??= hit;
+      const hit = settle(await searches[n](r, settle), false);
+      // OpenAlex's list holds stray records too, so with a doubt about one of them the others are asked as well.
+      if (hit?.sure && (n !== "titles" || !hit.why || hit.state === "retracted")) return [hit];
+      if (hit && (!near || (hit.sure && !near.sure))) near = hit;
     } catch (e) {
       if (!(e instanceof Unsure)) throw e;
       trouble ??= e;

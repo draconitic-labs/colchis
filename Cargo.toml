@@ -1,6 +1,6 @@
 [package]
 name = "colchis"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 rust-version = "1.91"
 description = "Reads web pages and PDFs as Markdown, searches inside sites you name, and fetches typed records from 44 public data sources. Command line and MCP server."

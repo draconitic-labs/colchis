@@ -10,7 +10,7 @@ inputs:
     description: Results that fail the job, separated by commas. Any of retracted, not found, differs, not checked.
     default: retracted, not found
   version:
-    description: Version of Colchis, such as 0.3.1. The newest one if empty.
+    description: Version of Colchis, such as 0.3.2. The newest one if empty.
     default: ""
 runs:
   using: composite

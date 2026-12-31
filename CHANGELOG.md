@@ -1,13 +1,2 @@
-- `colchis verify` looks titles up in OpenAlex's free list before it searches. Its search allows an address about a hundred questions a day, so in a long session many references came back "not checked".
-- It names authors that the real work does not have. When that is half of them or more, the reference counts as "differs".
-- An arXiv number that was never filled in, such as `2305.XXXX`, is pointed out.
-- A title that goes on differently in the index gets a note.
-- All arXiv numbers of a text are looked up with one request.
-- The title is found in more kinds of reference: with a comment after the year, with a space missing after a name, and with an address after it.
-- Lists in PDFs are read better: a paper's own address in every page footer, addresses broken across lines, accents set as separate signs, a column's numbers before its entries, two narrow columns side by side, letters drawn as one, an appendix after an unnumbered list.
-- A dead link no longer makes a reference "not found" when an index has the work.
-- An address without `https://`, such as `github.com/soumith/convnet-benchmarks`, is opened when no index has the work.
-- When a service refuses only its counted requests, Colchis still uses the others.
-- `draconitic-labs/colchis` is a GitHub Action that checks the references in a repository.
-- A list of references gets an hour instead of 15 minutes.
-- `colchis COMMAND --help` shows the help.
+- `colchis verify` takes about half the time when references have no identifier. It asks OpenAlex's free list of titles first and Crossref's search second.
+- A title made only of capitalised words is no longer confused with the journal behind it.
