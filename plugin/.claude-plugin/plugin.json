@@ -1,6 +1,6 @@
 {
   "name": "colchis",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Reads web pages and PDFs as Markdown, searches inside sites you name, and fetches typed records from 44 public data sources. Runs on your machine; no account or key.",
   "author": { "name": "Draconitic Labs", "url": "https://draconitic.com" },
   "homepage": "https://draconitic.com/colchis",

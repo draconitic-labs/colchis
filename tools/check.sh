@@ -1,7 +1,9 @@
 #!/bin/bash
 # The GitHub Action in action.yml: checks the references in $FILES and fails on the results in $FAIL_ON.
 set -euo pipefail
-shopt -s globstar nullglob
+shopt -s nullglob
+# macOS has a bash from 2007, which knows no **.
+shopt -s globstar 2>/dev/null || true
 if [ ! -x "$COLCHIS_BIN_DIR/colchis" ]; then
   curl -fsSL --retry 3 https://draconitic.com/colchis/install.sh | sh
 fi
@@ -23,11 +25,11 @@ for f in "${files[@]}"; do
     | def line: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
     .[] | select(.state != "found")
     | (if .state | IN($on[]) then "error" else "notice" end) + " file=\($f | line | gsub(":"; "%3A") | gsub(","; "%2C")),title=\(.state | ascii_upcase)::"
-      + (["[\(.label)] \(.said)", .why, .title, .link] | map(select(. != null and . != "")) | join("\n") | line) | "::" + .' "$RUNNER_TEMP/references.json"
+      + ([(if .label then "[\(.label)] " else "" end) + .said, .why, .title, .link] | map(select(. != null and . != "")) | join("\n") | line) | "::" + .' "$RUNNER_TEMP/references.json"
   jq -r --arg f "$f" '
     def cell: gsub("[\\r\\n]+"; " ") | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub("(?<c>[|\\\\`*_\\[\\]])"; "\\\(.c)");
     "### \($f | cell)\n\n\(length) references: \([group_by(.state)[] | "\(length) \(.[0].state)"] | join(", "))\n",
-    (map(select(.state != "found")) | if length > 0 then "| | Reference | Why |\n| --- | --- | --- |", (.[] | "| \(.state) | \(.label | cell) \(.said | cell) | \(.why // "" | cell) \(.link // "") |") else empty end), ""' \
+    (map(select(.state != "found")) | if length > 0 then "| | Reference | Why |\n| --- | --- | --- |", (.[] | "| \(.state) | \(.label // "" | cell) \(.said | cell) | \(.why // "" | cell) \(.link // "") |") else empty end), ""' \
     "$RUNNER_TEMP/references.json" >> "$GITHUB_STEP_SUMMARY"
   n=$(jq --arg on "$FAIL_ON" '($on | ascii_downcase | split(",") | map(gsub("^\\s+|\\s+$"; ""))) as $on | map(select(.state | IN($on[]))) | length' "$RUNNER_TEMP/references.json")
   bad=$((bad + n))

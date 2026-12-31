@@ -406,6 +406,19 @@ fn at_in(p: &str, id: &Id) -> usize {
     p.to_ascii_lowercase().find(&k.to_ascii_lowercase()).unwrap_or(0)
 }
 
+/// Markdown without its blocks of code: an address in a program is no source. A text that is mostly
+/// one block, such as a list someone pasted, stays whole.
+fn prose(s: &str) -> String {
+    let mut code = false;
+    let kept = s.split_inclusive('\n').filter(|l| {
+        let fence = l.trim_start().starts_with("```");
+        code ^= fence;
+        !code && !fence
+    });
+    let kept: String = kept.collect();
+    if kept.len() * 2 > s.len() { kept } else { s.to_string() }
+}
+
 /// The text without the lines that a paper repeats on every page, and its own address if they hold it.
 fn pages(s: &str) -> (String, Vec<String>) {
     // Only the page number and the like may differ from page to page, never the address: a list may
@@ -434,7 +447,7 @@ fn pages(s: &str) -> (String, Vec<String>) {
 
 /// Every reference in a text: the entries of its list, then the links and identifiers in its body.
 pub fn references(s: &str) -> Vec<Ref> {
-    let (s, own) = pages(&s.replace("\r\n", "\n"));
+    let (s, own) = pages(&prose(&s.replace("\r\n", "\n")));
     if ENTRY.is_match(&s) {
         return bibtex(&s);
     }
@@ -768,7 +781,8 @@ pub fn pick<'a>(r: &Ref, found: &'a [Work]) -> Option<&'a Work> {
         if !enough {
             return if holder(&r.said, &w.title) { 0.1 } else { 0.0 };
         }
-        t + back + if by { 1.0 } else { 0.0 } + if year { 0.3 } else { 0.0 }
+        let whole = squash(&level(&title_in(&r.said))[1]) == squash(&level(&w.title)[1]);
+        t + back + if by { 1.0 } else { 0.0 } + if year { 0.3 } else { 0.0 } + if whole { 0.2 } else { 0.0 }
     };
     found.iter().map(|w| (score(w), w)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
@@ -954,6 +968,15 @@ mod tests {
         assert_eq!(r.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["1", "2", "25", "26", "27", "28"], "{r:#?}");
         assert_eq!(title_in(&r[0].said), "Replicated microarray data");
         assert!(r[4].said.starts_with("Boer JM") && r[2].said.ends_with("11:422."), "{r:#?}");
+    }
+    #[test]
+    fn code_is_no_source_and_the_whole_title_wins() {
+        let text = "Read the [guide](https://a.org/guide) first, it explains what the settings mean.\n\n```toml\nurl = \"https://b.org/api/{name}\"\n```\n";
+        assert_eq!(references(text).into_iter().flat_map(|r| r.ids).collect::<Vec<_>>(), [Id::Url("https://a.org/guide".into())]);
+        assert_eq!(references("```\nLee 2020, https://b.org/paper\n```\n").len(), 1);
+        let work = |title: &str| Work { title: title.into(), authors: vec!["Ann Lee".into()], ..Default::default() };
+        let near = [work("Deep Residual Learning for Image Recognition"), work("Deep Residual Learning for Image Recognition: A Survey")];
+        assert_eq!(pick(&entry("4", "Smith, R., & Lee, K. (2016). Deep residual learning for image recognition. CVPR."), &near).map(|w| w.title.len()), Some(44));
     }
     #[test]
     fn what_a_pdf_glues_together() {

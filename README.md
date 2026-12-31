@@ -22,10 +22,10 @@ Every answer links to its source, and the link opens at the passage.
 | Windows | `irm https://draconitic.com/colchis/install.ps1 \| iex` |
 | Homebrew | `brew install draconitic-labs/tap/colchis` |
 | Scoop | `scoop install https://github.com/draconitic-labs/colchis/releases/latest/download/colchis.json` |
-| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.2/colchis-npm.tgz` |
+| npm | `npx --allow-remote=all https://github.com/draconitic-labs/colchis/releases/download/v0.3.3/colchis-npm.tgz` |
 | uv | `uvx --default-index https://draconitic.com/simple/ colchis` |
 | Container | `docker run -i --rm ghcr.io/draconitic-labs/colchis` |
-| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.2 --locked` |
+| Cargo | `cargo install --git https://github.com/draconitic-labs/colchis --tag v0.3.3 --locked` |
 
 The [releases](https://github.com/draconitic-labs/colchis/releases) hold the same builds as archives, for Linux (x86-64 and arm64, any distribution), macOS (Apple silicon and Intel) and Windows (x86-64).
 
@@ -95,7 +95,7 @@ In a GitHub repository, this fails a push that cites a retracted work or one tha
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: draconitic-labs/colchis@v0.3.2
+- uses: draconitic-labs/colchis@v0.3.3
   with:
     files: paper.bib docs/*.md
 ```
@@ -114,7 +114,7 @@ Some services give higher limits for a free key. None is needed, and `colchis do
 
 ## How it treats websites
 
-Colchis sends one name to every site, `Colchis/0.3.2 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
+Colchis sends one name to every site, `Colchis/0.3.3 (automated research tool)`. It obeys `robots.txt`, spaces its requests and waits when a site asks it to. It does not pretend to be a browser, solve CAPTCHAs or change address.
 
 An empty result says why: a refusal, a page that needs JavaScript, a timeout, or no page that fits. A site that asks for a long pause between requests gets it, so searching that site can take up to 45 seconds.
 

@@ -1,2 +1,3 @@
-- `colchis verify` takes about half the time when references have no identifier. It asks OpenAlex's free list of titles first and Crossref's search second.
-- A title made only of capitalised words is no longer confused with the journal behind it.
+- The GitHub Action runs on macOS machines, and no longer stops on a file whose references have no numbers.
+- `colchis verify` leaves blocks of code in Markdown alone.
+- For a work credited to the wrong authors, it names the work with that very title, not a survey about it.
